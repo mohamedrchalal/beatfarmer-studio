@@ -12,6 +12,35 @@ const pitched = {
   9: 'Drawbar organ',
   10: 'Glass bells',
   11: 'Sub triangle',
+  12: 'Wavetable',
+}
+const WT = 12
+// Times in ms, modulation depths in percent, cutoff in Hz, LFO rate in tenths of Hz.
+const patchSpec = {
+  wtTable: [0, 5], wtPosition: [0, 100], wtMotion: [-100, 100],
+  wtRate: [1, 120], wtDepth: [0, 50],
+  wtVoices: [1, 5], wtDetune: [0, 30], wtWidth: [0, 100],
+  wtCut: [80, 16000], wtRes: [0, 100], wtSweep: [-48, 48],
+}
+for (const name of ['amp', 'scan', 'tone']) {
+  for (const stage of ['A','D','S','R'])
+    patchSpec[name + stage] = stage === 'S' ? [0, 100] : stage === 'R' ? [8, 1800] : [3, 1500]
+}
+const preset = (core, amp, scan, tone) => {
+  const values = [...core, ...amp, ...scan, ...tone]
+  return Object.fromEntries(Object.keys(patchSpec).map((key, i) => [key, values[i]]))
+}
+const patches = {
+  Keys: preset([0, 29, 38, 17, 4, 2, 4, 52, 4100, 12, 10],
+    [7, 540, 35, 300], [6, 420, 8, 250], [5, 300, 15, 220]),
+  Bass: preset([1, 22, 32, 12, 0, 1, 0, 0, 380, 30, 21],
+    [5, 165, 77, 82], [5, 160, 0, 90], [4, 125, 0, 80]),
+  Pluck: preset([2, 39, 53, 29, 2, 1, 0, 0, 2200, 37, 27],
+    [4, 245, 0, 110], [4, 150, 0, 100], [5, 145, 0, 110]),
+  Pad: preset([3, 38, 31, 4, 22, 5, 15, 95, 1900, 18, 14],
+    [420, 770, 80, 1250], [840, 730, 52, 800], [660, 900, 65, 950]),
+  Lead: preset([4, 64, -40, 53, 13, 3, 9, 58, 6500, 24, 8],
+    [19, 105, 88, 160], [20, 210, 14, 180], [24, 145, 52, 150]),
 }
 const kits = {
   0: 'Original',
@@ -26,15 +55,12 @@ const settings = {
   swing: [0, 60, 0],
   key: [0, 11, 0],
   minor: [0, 1, 0],
-  instrument: [0, 11, 0],
-  lead: [0, 11, 1],
+  instrument: [0, WT, 0],
+  lead: [0, WT, 1],
   level: [0, 100, 55],
   leadLevel: [0, 100, 65],
   velocity: [1, 100, 75],
   drumLevel: [0, 100, 100],
-  volume: [0, 1000, 0],
-  pitch: [0, 2000, 0],
-  filter: [50, 2000, 2000],
 }
 for (let i = 0; i < 4; i++) {
   settings['gain' + i] = [0, 100, 100]
@@ -42,7 +68,7 @@ for (let i = 0; i < 4; i++) {
 }
 const initial = {
   ...Object.fromEntries(Object.entries(settings).map(([k, x]) => [k, x[2]])),
-  wave: 'sawtooth',
+  ...patches.Keys,
 }
 const isEvent = (k) => /^(c|d[0-3]|n(?:4[89]|[5-7]\d|8[0-4]))_(0|[1-9]\d{0,3})$/.test(k)
 const laneOf = (k) => k.split('_')[0],
@@ -57,12 +83,11 @@ const eventAt = (k, v) => ({
   code: Math.floor(v / UNIT),
 })
 function valid(k, v) {
-  if (k === 'wave') return ['triangle', 'square', 'sawtooth', 'sine'].includes(v)
   if (!Number.isInteger(v)) return false
+  if (Object.hasOwn(patchSpec, k)) return v >= patchSpec[k][0] && v <= patchSpec[k][1]
   if (k === 'lead' || k === 'instrument') return Object.hasOwn(pitched, v)
   if (/^hit[0-3]$/.test(k)) return Object.hasOwn(kits, v)
   if (k === 'grid') return [8, 16, 32].includes(v)
-  if (k === 'pitch' && v > 0 && v < 20) return false
   if (Object.hasOwn(settings, k)) return v >= settings[k][0] && v <= settings[k][1]
   if (!isEvent(k) || timeOf(k) >= MAX) return false
   if (!v) return true
@@ -114,4 +139,14 @@ function upgrade(old) {
   }
   return s
 }
-globalThis.patternModel = { upgrade, merged, initial, valid }
+// SQLite already stores 32nd-note events. Never apply the old 16-step conversion here.
+function restore(snapshot) {
+  const state = { ...initial }
+  const stamps = {}
+  for (const [key, value] of Object.entries(snapshot.state))
+    if (valid(key, value)) state[key] = value
+  for (const [key, value] of Object.entries(snapshot.stamps))
+    if (Object.hasOwn(initial, key) || isEvent(key)) stamps[key] = value
+  return {rev: snapshot.rev, state, stamps}
+}
+globalThis.patternModel = { upgrade, merged, initial, valid, restore, patches, patchSpec }

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import './public/model.js'
-const { initial, merged, upgrade } = globalThis.patternModel
+const { initial, merged, upgrade, restore } = globalThis.patternModel
 const path = (f) => fileURLToPath(new URL(f, import.meta.url))
 const read = (f) => readFileSync(path(f), 'utf8')
 const hash = (b) => createHash('sha256').update(b).digest('hex')
@@ -32,9 +32,10 @@ export function launch({ test = false, seed, port = 0 } = {}) {
   db.exec('CREATE TABLE IF NOT EXISTS jam (id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
   const saved = db.prepare('SELECT data FROM jam WHERE id=1').get()
   let snapshot = saved
-    ? JSON.parse(saved.data)
+    ? restore(JSON.parse(saved.data))
     : { rev: 0, state: seed ? upgrade(seed) : initial, stamps: {} }
   const save = db.prepare('INSERT OR REPLACE INTO jam VALUES (1,?)')
+  if (saved && JSON.stringify(snapshot) !== saved.data) save.run(JSON.stringify(snapshot))
   const recent = new Set()
   const server = createServer(async (req, res) => {
     const { url, headers, method } = req
