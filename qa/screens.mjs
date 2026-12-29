@@ -1,10 +1,14 @@
 import { browser, close, wait } from './browser.mjs'
 import { launch } from '../server.mjs'
 import { once } from 'node:events'
+import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const server = launch({
   test: true,
   seed: {
+    ...globalThis.patternModel.patches.Pad,
+    lead: 12,
+    instrument: 12,
     length: 8,
     p0: true,
     p4: true,
@@ -42,6 +46,17 @@ try {
     )
     assert.deepEqual(b.errors, [])
     await b.shot('pattern-' + width)
+    await b.click('#more')
+    await b.mouse('mouseMoved',{x:1,y:1},0)
+    await wait(150)
+    const clip = await b.js(`(()=>{
+      const r=$('synth').getBoundingClientRect()
+      // Capturing beyond the viewport removes the scrollbar on desktop.
+      return {x:(innerWidth-r.width)/2,y:r.y+scrollY,width:r.width,height:r.height,scale:1}
+    })()`)
+    const {data} = await b.send('Page.captureScreenshot',{captureBeyondViewport:true,clip})
+    writeFileSync('evidence/synth-'+width+'.png',Buffer.from(data,'base64'))
+    assert.deepEqual(b.errors,[])
     await close()
   }
 } finally {

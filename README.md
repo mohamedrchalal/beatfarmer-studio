@@ -7,7 +7,7 @@ You can build a loop on your own or edit the same pattern in several windows on 
 
 ## Run it
 
-Use Node.js 25 and a browser with Web Audio. From the project folder, run
+Use Node.js 25 and a browser with Web Audio and AudioWorklet. From the project folder, run
 
 ```sh
 node server.mjs
@@ -22,7 +22,7 @@ Restart it after editing files under `public/`, then open the new URL.
 1. Click **Play**. Tap a kick pad or drag across the hi-hat row to paint several hits. Press A, S, D or F to audition a row.
 2. Pick a key and scale. Drag a chord onto the lane, then pull its right edge to hold it longer. Use **7th** to switch from triads to seventh chords.
 3. Draw notes on the piano roll. Drag a note up or down to change pitch. Tap it to remove it. Use Ctrl+Z or Cmd+Z to undo a gesture.
-4. Set the tempo, adjust swing or change the loop length from 1 to 32 bars. Try a different drum kit or mix the four rows independently. Set both pitch and volume to hear the oscillator during playback.
+4. Set the tempo, adjust swing or change the loop length from 1 to 32 bars. Try a different drum kit or mix the four rows independently.
 
 **Shared jam** saves the pattern in `local.sqlite` beside the server. Open the same URL in another window to edit together. Wait for **Connected** before closing. Each window starts and stops playback independently.
 
@@ -30,7 +30,17 @@ Restart it after editing files under `public/`, then open the new URL.
 
 ## Sounds
 
-All built-in sounds are synthesized. This copy omits the Splice samples, their menu choices and the packed sound bank. The [Studio drum generator](public/studio.js) builds four stereo sounds from equations and seeded noise. The [audio engine](public/audio.js) supplies the other three kits and eight voices for both chords and melody.
+All built-in sounds are synthesized. This copy omits the Splice samples, their menu choices and the packed sound bank. The [Studio drum generator](public/studio.js) builds four stereo sounds from equations and seeded noise. The [audio engine](public/audio.js) supplies the other three kits and routes nine instrument choices to Chords and Melody.
+
+## Wavetable
+
+Open **Synth**, pick **Pad** and drag up or down on the waves. A preset plays a preview and turns on Melody if neither lane uses the synth. Select **Chords** to play the same patch on both lanes. Each lane keeps its own level.
+
+![The Pad preset with its table, amplitude, position and filter envelopes](docs/synth.png)
+
+Under **More controls**, drag a circle sideways to change a stage's time. Move the middle circle vertically to set sustain. Arrow keys do the same. Hold Shift for larger steps.
+
+The [worklet](public/synth.js) interpolates 33 frames in each of six tables. It limits harmonics by octave. Every note has its own envelopes, LFO, stereo unison and resonant filter. The [display](public/wavetable.js) reads the same data. The left marker shows the starting position. The right marker tracks the most recent sounding note, even with reduced motion.
 
 ## How it works
 
@@ -47,7 +57,9 @@ Install Chrome or Chromium. If the browser is in a custom location, set `CHROME_
 node qa/run.mjs
 ```
 
-The [runner](qa/run.mjs) runs one suite at a time with temporary browser profiles and in-memory databases. It writes screenshots and results to the ignored `evidence/` folder. The [playback check](qa/handoff.mjs) measures each lane separately after the edit preview falls silent. The [edge tests](qa/edge.mjs) check the available sounds and reject old bank routes.
+The [runner](qa/run.mjs) runs one suite at a time. It writes screenshots and results to the ignored `evidence/` folder. Browser tests use temporary profiles and in-memory databases. The [playback check](qa/handoff.mjs) measures each lane after the edit preview falls silent. The [DSP tests](qa/dsp.mjs) measure tuning, spectra and envelopes. The [wavetable tests](qa/wavetable.mjs) check controls, shared playback and dense offline rendering.
+
+See the [wavetable measurements](docs/wavetable-checks.md) for test conditions and results.
 
 ## Credits
 
