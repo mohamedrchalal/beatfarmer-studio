@@ -718,9 +718,6 @@ nav a:is(:hover, :focus-visible),
     gap: 12px;
     padding: 16px;
   }
-  #ranges {
-    grid-area: auto;
-  }
   .tempo button,
   .preset {
     min-width: 44px;
@@ -986,13 +983,6 @@ nav a:is(:hover, :focus-visible),
   }
   section {
     padding: 12px;
-  }
-  .display {
-    min-height: 124px;
-  }
-  #waves button {
-    font-size: 12px;
-    padding: 0;
   }
   footer {
     gap: 8px;

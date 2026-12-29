@@ -262,12 +262,9 @@ try {
   await set(a, 'hit1', 3)
   await set(a, 'hit2', 4)
   await set(a, 'hit3', 0)
-  await set(a, 'volume', 250)
-  await set(a, 'pitch', 330)
-  await set(a, 'filter', 950)
-  await a.click('[data-wave="triangle"]')
+  await set(a, 'wtCut', 950)
   await equal(a, b)
-  log('mixed kits, gain, oscillator, tempo and swing matched')
+  log('mixed kits, gain, wavetable cutoff, tempo and swing matched')
   await set(a, 'bpm', 144)
   await equal(a, b)
   await set(b, 'bpm', 130)
@@ -398,8 +395,7 @@ try {
   for(let i=0;i<4;i++)for(const n of Object.keys(kits)){
    const s=$('hit'+i);s.value=n;s.dispatchEvent(new Event('change'));await listenOnce(()=>$('controls'+i).querySelector('button').click())
   }
-  stop();edit({d0_0:0,volume:250,pitch:220,filter:550,wave:'square'})
-  await listenOnce(()=>$('play').click());stop()
+  stop();edit({d0_0:0})
   await wait(250);edit({drumLevel:0});await listenOnce(()=>preview(0))
   edit({drumLevel:100,gain0:0});await listenOnce(()=>preview(0))
   stop()
@@ -408,7 +404,7 @@ try {
   await Promise.all([a, b].map((c) => c.click('#solo')))
   const measurements = [await a.js(checkAudio), await b.js(checkAudio)]
   for (const m of measurements) {
-    assert.equal(m.peaks.length, 35)
+    assert.equal(m.peaks.length, 36)
     assert(
       m.peaks.slice(0, -2).every((x) => x > 0.0005 && x < 1),
       JSON.stringify(m),
@@ -420,7 +416,7 @@ try {
     assert.deepEqual(m.indices, [0, 1, 2, 3])
   }
   log(
-    'sound checks on both clients, chord and melody 8 each, drums 16, oscillator, master mute, kick mute',
+    'sound checks on both clients, chord and melody 9 each, drums 16, master mute, kick mute',
     measurements,
   )
   for (const c of [a, b]) {

@@ -8,10 +8,13 @@
     <link rel="stylesheet" href="/ui.css" />
     <script defer src="/studio.js"></script>
     <script defer src="/model.js"></script>
+    <script defer src="/synth.js"></script>
+    <script defer src="/wavetable.js"></script>
     <script defer src="/audio.js"></script>
     <script defer src="/editor.js"></script>
     <script defer src="/app.js"></script>
     <link rel="stylesheet" href="/editor.css" />
+    <link rel="stylesheet" href="/wavetable.css" />
   </head>
   <body>
     <header>
@@ -82,7 +85,7 @@
         <a href="#drums">Drums</a>
         <a href="#chords">Chords</a>
         <a href="#melody">Melody</a>
-        <a href="#oscillator">Oscillator</a>
+        <a href="#synth">Synth</a>
         <button id="help" aria-expanded="false">Controls</button>
       </nav>
       <div id="shortcuts" hidden>
@@ -187,14 +190,30 @@
           <span class="keys">Alt + arrows · Move &nbsp; / &nbsp; Shift + arrows · Resize</span>
         </div>
       </article>
-      <section id="oscillator">
-        <div class="display">
-          <canvas aria-hidden="true"></canvas>
-          <h2>Oscillator</h2>
-          <span id="voice"></span>
+      <section id="synth" aria-labelledby="synthTitle">
+        <div class="wtTop">
+          <h2 id="synthTitle">Wavetable</h2>
+          <div id="routes" aria-label="Use wavetable on">
+            <button id="wtChords" aria-pressed="false">Chords</button>
+            <button id="wtMelody" aria-pressed="false">Melody</button>
+          </div>
+          <button id="wtHear" aria-label="Audition wavetable">Hear</button>
         </div>
-        <div id="waves"></div>
-        <div id="ranges"></div>
+        <div id="patches" aria-label="Sound presets"></div>
+        <div id="waveView">
+          <canvas id="surface" tabindex="0" role="slider" aria-label="Wavetable position"
+            aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"></canvas>
+          <div class="waveCaption"><span>Drag up or down</span><output id="positionText"></output></div>
+        </div>
+        <div id="macros">
+          <label>Table<select id="wtTable"></select></label>
+          <div id="basicSliders"></div>
+          <button id="more" aria-expanded="false" aria-controls="details">More controls</button>
+        </div>
+        <div id="details" hidden>
+          <div id="envelopes"></div>
+          <div id="fineSliders"></div>
+        </div>
       </section>
       <footer>
         <span id="privacy">Shared on this PC</span>

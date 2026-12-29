@@ -92,7 +92,7 @@ function initEditor() {
     cancelGesture()
     syncView(view)
   })
-  if (['#melody', '#chords', '#oscillator', '#drums'].includes(location.hash))
+  if (['#melody', '#chords', '#synth', '#drums'].includes(location.hash))
     requestAnimationFrame(() => $(location.hash.slice(1)).scrollIntoView())
 }
 function selectChord(i) {

@@ -74,7 +74,7 @@ try {
     check = b.check
   // Startup should load only the client source and the local session.
   const resources = await js("performance.getEntriesByType('resource').map(r=>r.name)")
-  const assets = ['app.js', 'audio.js', 'editor.css', 'editor.js', 'model.js', 'studio.js', 'ui.css']
+  const assets = ['app.js', 'audio.js', 'editor.css', 'editor.js', 'model.js', 'studio.js', 'ui.css', 'synth.js', 'wavetable.js', 'wavetable.css']
   for (const asset of assets) assert(resources.includes(root + '/' + asset), asset)
   for (const url of resources) {
     if (url === 'data:,') continue
@@ -87,7 +87,7 @@ try {
     )
     assert.deepEqual(
       ids,
-      ['instrument', 'lead'].includes(name) ? [0, 1, 2, 3, 8, 9, 10, 11] : [0, 1, 3, 4],
+      ['instrument', 'lead'].includes(name) ? [0, 1, 2, 3, 8, 9, 10, 11, 12] : [0, 1, 3, 4],
     )
   }
   assert.deepEqual(await js('state'), expected)

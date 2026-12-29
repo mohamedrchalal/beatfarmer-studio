@@ -7,12 +7,6 @@ const icons = [
   'M12 2v20M2 10q10-7 20 0ZM2 14q10 5 20 0Z',
   'M12 9v13M3 6q7 6 18 8Q16 5 3 6ZM14 7l1-4',
 ]
-const shapes = {
-  sine: 'M1 12Q6 0 12 12T23 12',
-  square: 'M1 18V6H12V18H23V6',
-  triangle: 'M1 12 6 5 17 19 23 12',
-  sawtooth: 'M1 18 12 6V18L23 6V18',
-}
 function button(parent, name, html, cls) {
   const b = document.createElement('button')
   b.className = cls
@@ -22,8 +16,7 @@ function button(parent, name, html, cls) {
   return b
 }
 let taps = []
-const ranges = {},
-  histories = [[], []],
+const histories = [[], []],
   pending = []
 let solo = false,
   ready = false,
@@ -99,6 +92,7 @@ function edit(data, undo = false) {
   return id
 }
 function undo() {
+  cancelWaveDrag()
   cancelGesture()
   const h = stack(),
     item = h.pop()
@@ -170,6 +164,7 @@ function mode(next) {
   if (next === solo) return
   cancelGesture()
   cancelSlider()
+  cancelWaveDrag()
   stop()
   personal = false
   solo = next
@@ -183,17 +178,10 @@ function mode(next) {
 }
 function displayRange(k, val) {
   const input = $(k),
-    out = ranges[k] ? input.previousElementSibling : input.nextElementSibling
+    out = input.nextElementSibling
   input.value = val
   input.style.setProperty('--v', ((input.value - input.min) / (input.max - input.min)) * 100 + '%')
-  out.value =
-    k === 'volume'
-      ? (val / 10).toFixed(1) + '%'
-      : ranges[k]
-        ? val
-          ? val + ' Hz'
-          : 'Unset'
-        : val + '%'
+  out.value = val + '%'
 }
 function cancelSlider() {
   if (!slider) return
@@ -212,7 +200,6 @@ function setupRange(b) {
       const saved = state
       state = { ...state, [id]: slider.value }
       tune()
-      if (ranges[id]) scope()
       state = saved
     } else edit({ [id]: +b.value })
   }
@@ -249,67 +236,20 @@ function render() {
   const scale = (state.minor ? minorKeys : keys)[state.key] + (state.minor ? ' minor' : ' major')
   $('legend').textContent = scale
   renderEditor()
-  for (const b of $('waves').children) b.setAttribute('aria-pressed', b.dataset.wave === state.wave)
-  $('voice').textContent = !state.volume
-    ? 'Volume off'
-    : !state.pitch
-      ? 'Set pitch'
-      : running
-        ? 'On'
-        : 'Stopped'
+  renderWavetable()
   $('play').innerHTML = running ? svg('M5 5H19V19H5Z') + 'Stop' : svg('M6 3L21 12L6 21Z') + 'Play'
   const hits = activeHits()
   $('clear').disabled = !ready || !hits.length
   $('guide').textContent =
     running &&
-    !Object.keys(state).some((k) => isEvent(k) && timeOf(k) < state.bars * BAR) &&
-    !(state.pitch && state.volume)
+    !Object.keys(state).some((k) => isEvent(k) && timeOf(k) < state.bars * BAR)
       ? 'Looping empty · Tap a pad to add a hit'
       : 'Tap a pad or drag to paint'
-  if (!slider) scope()
   tune()
 }
 function activeHits() {
   return Object.keys(state).filter((k) => /^d\d_/.test(k) && timeOf(k) < state.bars * BAR)
 }
-function scope() {
-  const canvas = document.querySelector('canvas'),
-    w = canvas.clientWidth,
-    h = canvas.clientHeight
-  canvas.width = w * 2
-  canvas.height = h * 2
-  const c = canvas.getContext('2d')
-  c.scale(2, 2)
-  c.fillStyle = '#363637'
-  for (let x = 8; x < w; x += 12) for (let y = 4; y < h; y += 12) c.fillRect(x, y, 1.5, 1.5)
-  for (let j = 14; j >= 0; j--) {
-    c.beginPath()
-    let a = 0
-    for (let x = 0; x <= w; x++) {
-      const u = x / w,
-        t = (u * (2.5 + Math.sqrt(state.pitch / 100)) + j * 0.012) % 1
-      const v =
-        state.wave === 'sine'
-          ? Math.sin(t * 6.283)
-          : state.wave === 'square'
-            ? t > 0.5
-              ? 1
-              : -1
-            : state.wave === 'triangle'
-              ? 4 * Math.abs(t - 0.5) - 1
-              : 2 * t - 1
-      a += (v - a) * (0.04 + (0.95 * state.filter) / 2000)
-      c.lineTo(
-        x,
-        h * (0.38 + j * 0.017 + a * (0.24 + state.volume * 0.00008) * Math.sin(Math.PI * u) ** 0.6),
-      )
-    }
-    c.strokeStyle = 'rgba(255,132,85,' + (1 - j * 0.06) + ')'
-    c.lineWidth = j ? 1 : 2
-    c.stroke()
-  }
-}
-new ResizeObserver(scope).observe(document.querySelector('.display'))
 function tempo(n) {
   edit({ bpm: Math.min(240, Math.max(40, Math.round(n) || state.bpm)) })
   $('bpm').value = state.bpm
@@ -333,36 +273,6 @@ function initControls() {
     $('tap').textContent = taps.length === 1 ? 'Again' : 'Tap'
   }
   keys.forEach((n, i) => $('key').add(new Option(n, i)))
-  for (const [key, path] of Object.entries(shapes)) {
-    const title = key[0].toUpperCase() + key.slice(1)
-    const b = button('waves', title, svg(path) + title, 'wave')
-    b.onclick = () => edit({ wave: key })
-    b.dataset.wave = key
-  }
-  for (const [key, name, min, max] of [
-    ['volume', 'Volume', 0, 1000],
-    ['pitch', 'Pitch', 20, 2000],
-    ['filter', 'Low-pass', 50, 2000],
-  ]) {
-    const label = document.createElement('label')
-    label.htmlFor = key
-    label.innerHTML =
-      name +
-      '<output></output><input id="' +
-      key +
-      '" type="range" min="' +
-      min +
-      '" max="' +
-      max +
-      '">'
-    $('ranges').append(label)
-    const input = (ranges[key] = $(key))
-    input.setAttribute('aria-label', name)
-    input.onclick = () => {
-      if (key === 'pitch' && !state.pitch) edit({ pitch: 20 })
-    }
-  }
-
   for (const id of ['instrument', 'lead']) {
     Object.entries(pitched).forEach(([i, n]) => $(id).add(new Option(n, i)))
     const listen = $('hear-' + id)
@@ -429,6 +339,7 @@ function initControls() {
   setupLocal()
   document.onkeydown = (e) => {
     if (e.key === 'Escape') {
+      cancelWaveDrag()
       cancelGesture()
       cancelSlider()
       return
@@ -454,6 +365,7 @@ function initControls() {
   window.addEventListener('blur', () => {
     cancelGesture()
     cancelSlider()
+    cancelWaveDrag()
   })
   window.addEventListener('beforeunload', (e) => {
     if (pending.length) {

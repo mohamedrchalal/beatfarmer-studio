@@ -31,9 +31,8 @@ function chord(code, s = state) {
 }
 let ctx,
   out,
-  osc,
-  filter,
-  gain,
+  synth,
+  synthReady,
   noise,
   running = false,
   clock,
@@ -49,12 +48,7 @@ async function unlock() {
     ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' })
     out = ctx.createDynamicsCompressor()
     setupMix()
-    osc = ctx.createOscillator()
-    filter = ctx.createBiquadFilter()
-    gain = ctx.createGain()
-    gain.gain.value = 0
-    osc.connect(filter).connect(gain).connect(out)
-    osc.start()
+    synthReady = loadSynth()
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
     const a = noise.getChannelData(0)
     for (let i = 0; i < a.length; i++) a[i] = legacyNoise[i]
@@ -65,7 +59,7 @@ async function unlock() {
       }
     }
   }
-  await ctx.resume()
+  await Promise.all([ctx.resume(), synthReady])
   if (ctx.state !== 'running') throw Error()
 }
 function tune() {
@@ -81,16 +75,40 @@ function tune() {
   }
   level(drumBus, state.drumLevel, !sources.size)
   buses.forEach((b, r) => level(b, state['gain' + r], !sources.size))
-  osc.type = state.wave
-  osc.frequency.setTargetAtTime(state.pitch, ctx.currentTime, 0.008)
-  filter.frequency.setTargetAtTime(state.filter, ctx.currentTime, 0.012)
-  level(leadBus, state.leadLevel, !groups.size)
-  level(chordBus, state.level, !groups.size)
-  gain.gain.setTargetAtTime(
-    running && state.pitch ? state.volume * 0.00022 : 0,
-    ctx.currentTime,
-    0.012,
-  )
+  level(leadBus, state.leadLevel, !groups.size && !synthActive)
+  level(chordBus, state.level, !groups.size && !synthActive)
+  sendPatch()
+}
+
+let synthActive = false, synthId = 0, lastPatch
+function sendPatch() {
+  if (!synth) return
+  const patch = currentPatch()
+  const signature = JSON.stringify(patch)
+  if (signature !== lastPatch) {
+    synth.port.postMessage({patch})
+    lastPatch = signature
+  }
+}
+async function loadSynth() {
+  await ctx.audioWorklet.addModule('/synth.js')
+  synth = new AudioWorkletNode(ctx, 'beatfarmer-wavetable', {
+    numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [2, 2],
+    processorOptions: {bank: waveBank, patch: currentPatch()}
+  })
+  synth.connect(chordBus, 0)
+  synth.connect(leadBus, 1)
+  synth.port.onmessage = ({data}) => {
+    synthActive = !!data
+    showPosition(data)
+  }
+  synth.onprocessorerror = () => notice('Synth interrupted · Reload')
+}
+function synthNote(notes, lane, time, level) {
+  const id = ++synthId
+  sendPatch()
+  synth.port.postMessage({id, notes, lane, level, at: Math.round(time * ctx.sampleRate)})
+  return end => synth.port.postMessage({id, at: Math.round(end * ctx.sampleRate)})
 }
 const buses = [],
   playing = new Map()
@@ -267,9 +285,10 @@ function setupLocal() {
 function voice(code, t, note) {
   const v = note ? 0.82 : state.velocity / 100,
     type = note ? state.lead : state.instrument,
-    group = ctx.createGain(),
-    nodes = []
-  const localSample = !note && solo && personal && buffer
+    localSample = !note && solo && personal && buffer
+  if (type === WT && !localSample)
+    return synthNote(note ? [note] : chord(code).notes, note ? 1 : 0, t, 0.18 + 0.82 * v)
+  const group = ctx.createGain(), nodes = []
   group.connect(note ? leadBus : chordBus)
   groups.add(group)
   group.gain.setValueAtTime(0, t)
@@ -472,6 +491,7 @@ function stop() {
   clearInterval(clock)
   cancelAnimationFrame(frame)
   const t = ctx?.currentTime
+  synth?.port.postMessage({stop:true, at: Math.round(t * ctx.sampleRate)})
   for (const a of playing.values()) a.release(t)
   for (const g of groups) {
     clearTimeout(g.cleanup)
@@ -506,6 +526,7 @@ function boot() {
     studioKit = renderStudioKit()
     initControls()
     initEditor()
+    initWavetable()
     loaded = true
     document.querySelectorAll('button,input,select').forEach((b) => (b.disabled = false))
     render()
