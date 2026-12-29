@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BeatFarmer Studio</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/ui.css" />
+    <script defer src="/studio.js"></script>
+    <script defer src="/model.js"></script>
+    <script defer src="/audio.js"></script>
+    <script defer src="/editor.js"></script>
+    <script defer src="/app.js"></script>
+    <link rel="stylesheet" href="/editor.css" />
+  </head>
+  <body>
+    <header>
+      <strong>
+        <svg viewBox="0 0 36 32" aria-hidden="true">
+          <path
+            d="M2 4h6q10 0 10 12H12Q2 16 2 4M34 0h-5Q19 0 19 12h4Q34 12 34 0M1 18h5q9 0 12 10 3-13 17-13v4q-10 1-13 12h-8Q12 22 1 22Z" />
+        </svg>
+        BeatFarmer
+      </strong>
+      <span id="status" role="status">Starting…</span>
+      <div class="mode">
+        <button id="jam" aria-pressed="true">Shared jam</button>
+        <button id="solo" aria-pressed="false">Solo</button>
+      </div>
+      <button id="share">
+        <svg viewBox="0 0 24 24">
+          <path d="m9 15 6-6m-4-3 2-2a5 5 0 0 1 7 7l-3 3m-4 4-2 2a5 5 0 0 1-7-7l3-3" />
+        </svg>
+        Copy link
+      </button>
+    </header>
+    <main>
+      <div class="bar">
+        <button id="play">Play</button>
+        <div class="tempo">
+          <button id="down" aria-label="Slower">−</button>
+          <label>
+            <input id="bpm" aria-label="Tempo" type="number" min="40" max="240" value="120" />
+            BPM
+          </label>
+          <button id="up" aria-label="Faster">+</button>
+          <button id="tap">Tap</button>
+        </div>
+        <div id="loop">
+          <label>
+            <input
+              id="bars"
+              type="number"
+              min="1"
+              max="32"
+              aria-label="Loop length in bars"
+              title="1 to 32 bars"
+              value="1" />
+            <span id="unit">bar</span>
+          </label>
+          <select id="quick" aria-label="Quick loop length">
+            <option value="">bars</option>
+            <option value="1">1 bar</option>
+            <option value="2">2 bars</option>
+            <option value="4">4 bars</option>
+            <option value="8">8 bars</option>
+          </select>
+          <div id="presets"></div>
+        </div>
+        <label id="resolution">
+          Grid
+          <select id="grid" aria-label="Grid resolution">
+            <option value="8">1/8</option>
+            <option selected value="16">1/16</option>
+            <option value="32">1/32</option>
+          </select>
+        </label>
+        <button id="undo" disabled>Undo</button>
+        <span id="notice" hidden role="status"></span>
+      </div>
+      <nav>
+        <a href="#drums">Drums</a>
+        <a href="#chords">Chords</a>
+        <a href="#melody">Melody</a>
+        <a href="#oscillator">Oscillator</a>
+        <button id="help" aria-expanded="false">Controls</button>
+      </nav>
+      <div id="shortcuts" hidden>
+        Drag the ruler to scroll. Use the bar selector to jump. Tap a block to remove it. Drag its body
+        to move or its right edge to resize. Arrows navigate. Alt + arrows move. Shift + left or right
+        resizes. Enter toggles. Delete removes. Ctrl + Z undoes. Escape cancels.
+      </div>
+      <article id="drums">
+        <div class="rack">
+          <h2>Drums</h2>
+          <select id="kit" aria-label="Drum kit">
+            <option value="1">Studio kit</option>
+            <option value="0">Original kit</option>
+            <option value="3">Deep kit</option>
+            <option value="4">Tight kit</option>
+            <option disabled value="-1">Custom kit</option>
+          </select>
+          <label>
+            Level
+            <input type="range" aria-label="Drum level" id="drumLevel" min="0" max="100" />
+            <output></output>
+          </label>
+          <label>
+            Swing
+            <input type="range" aria-label="Swing" id="swing" min="0" max="60" />
+            <output></output>
+          </label>
+          <button id="clear">Clear drums</button>
+        </div>
+        <div id="drumRack"></div>
+        <div class="tip">
+          <span id="guide">Tap a pad or drag to paint</span>
+          <span class="keys">A S D F · Drums &nbsp; / &nbsp; Space · Play</span>
+        </div>
+      </article>
+      <article id="chords">
+        <div class="rack">
+          <h2>Chords</h2>
+          <div class="pick">
+            <select id="instrument" aria-label="Chord sound"></select>
+            <button id="hear-instrument" aria-label="Audition chord sound" title="Audition"></button>
+          </div>
+          <select id="key" aria-label="Tonic"></select>
+          <select id="minor" aria-label="Scale">
+            <option value="0">Major</option>
+            <option value="1">Natural minor</option>
+          </select>
+          <label>
+            Velocity
+            <input type="range" aria-label="Velocity" id="velocity" min="1" max="100" />
+            <output></output>
+          </label>
+          <label>
+            Level
+            <input type="range" aria-label="Chord level" id="level" min="0" max="100" />
+            <output></output>
+          </label>
+        </div>
+        <div id="private" hidden>
+          <button id="device">Local sample</button>
+          <input type="file" accept="audio/*" hidden id="file" />
+          <span id="sampleControls" hidden>
+            <select id="root" aria-label="Root note"></select>
+            <button id="replace">Replace</button>
+          </span>
+        </div>
+        <div class="harmony">
+          <div id="palette"></div>
+          <button id="seven" aria-pressed="false">7th</button>
+        </div>
+        <div id="lane"></div>
+        <div class="tip">
+          <span id="hint"></span>
+          <span class="keys">Drag to move · Pull the right edge to resize</span>
+        </div>
+      </article>
+      <article id="melody">
+        <div class="rack">
+          <h2>Melody</h2>
+          <div class="pick">
+            <select id="lead" aria-label="Melody sound"></select>
+            <button id="hear-lead" aria-label="Audition melody sound" title="Audition"></button>
+          </div>
+          <select id="oct" aria-label="Piano octave">
+            <option value="48">C3 – C4</option>
+            <option value="60" selected>C4 – C5</option>
+            <option value="72">C5 – C6</option>
+          </select>
+          <span id="legend"></span>
+          <label>
+            Level
+            <input type="range" aria-label="Melody level" id="leadLevel" min="0" max="100" />
+            <output></output>
+          </label>
+        </div>
+        <div id="piano">
+          <div id="keyboard"></div>
+          <div id="roll"></div>
+        </div>
+        <div class="tip">
+          <span>Tap to add or remove · Drag to move or extend</span>
+          <span class="keys">Alt + arrows · Move &nbsp; / &nbsp; Shift + arrows · Resize</span>
+        </div>
+      </article>
+      <section id="oscillator">
+        <div class="display">
+          <canvas aria-hidden="true"></canvas>
+          <h2>Oscillator</h2>
+          <span id="voice"></span>
+        </div>
+        <div id="waves"></div>
+        <div id="ranges"></div>
+      </section>
+      <footer>
+        <span id="privacy">Shared on this PC</span>
+        <span>Playback is local</span>
+      </footer>
+    </main>
+  </body>
+</html>

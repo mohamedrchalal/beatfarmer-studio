@@ -1,0 +1,15 @@
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+for (const name of ['handoff', 'test', 'timing', 'edge', 'screens']) {
+  console.log('Running ' + name)
+  const result = spawnSync(process.execPath, ['qa/' + name + '.mjs'], {
+    cwd: root,
+    stdio: 'inherit',
+    windowsHide: true,
+  })
+  if (result.error) throw result.error
+  if (result.status !== 0) process.exit(result.status ?? 1)
+  console.log('Passed ' + name)
+}

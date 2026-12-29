@@ -1,0 +1,379 @@
+:root {
+  color-scheme: dark;
+  --bg: #121314;
+  --plate: #1d1f21;
+  --line: #37393b;
+  --ink: #f6f4ee;
+  --dim: #b4b5b5;
+  --hot: #ff8455;
+  --corner: 8px;
+  --mono: 14px Consolas, monospace;
+  --tap: 44px;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: auto;
+  width: min(1104px, 92%);
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    15px 'Segoe UI',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+header,
+strong,
+button,
+.bar,
+.tip,
+footer,
+.mode,
+label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+strong {
+  font:
+    600 26px 'Segoe UI',
+    sans-serif;
+  letter-spacing: -1px;
+  margin-right: auto;
+  gap: 8px;
+}
+strong svg {
+  width: 36px;
+  fill: var(--hot);
+}
+button {
+  appearance: none;
+  justify-content: center;
+  font:
+    600 14px 'Segoe UI',
+    sans-serif;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--corner);
+  background: transparent;
+  min-height: var(--tap);
+  color: var(--dim);
+  padding: 0 16px;
+  touch-action: manipulation;
+  gap: 8px;
+}
+button svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.mode,
+#waves {
+  background: #0c0d0e;
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+}
+.mode [aria-pressed='true'],
+#waves [aria-pressed='true'] {
+  background: #343638;
+  color: var(--ink);
+  box-shadow: inset 0 1px #ffffff24;
+}
+#share,
+#clear {
+  border-color: #4d4f52;
+  color: var(--ink);
+}
+.bar {
+  padding: 32px 0 16px;
+  gap: 24px;
+}
+#play {
+  background: var(--hot);
+  color: #171515;
+  font-size: 18px;
+  width: 128px;
+  min-height: 52px;
+  box-shadow: inset 0 -3px #0003;
+}
+#play svg {
+  fill: currentColor;
+  stroke: none;
+}
+b {
+  font:
+    600 20px Consolas,
+    monospace;
+}
+small {
+  color: var(--dim);
+  font-size: 14px;
+}
+#status {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 14px;
+}
+.drum {
+  justify-content: flex-start;
+  color: var(--ink);
+  padding: 0 8px;
+  gap: 12px;
+  font-size: 16px;
+}
+.drum svg {
+  width: 32px;
+  stroke-width: 1.3;
+  color: var(--dim);
+}
+.tip,
+footer {
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--dim);
+  padding: 16px 0 28px;
+}
+.keys {
+  font: var(--mono);
+}
+section {
+  background: var(--plate);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 16px 32px;
+  padding: 24px;
+}
+.display {
+  position: relative;
+  min-height: 148px;
+  background: #111213;
+  border: 1px solid #414345;
+  border-radius: var(--corner);
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+h2 {
+  font-size: 16px;
+  margin: 0;
+  font-weight: 600;
+}
+#voice {
+  font: var(--mono);
+  color: var(--hot);
+}
+canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 78%;
+}
+#waves {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+#waves button {
+  padding: 0 4px;
+  font-size: 13px;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 56px;
+}
+#waves svg {
+  width: 32px;
+  height: 20px;
+}
+#ranges {
+  grid-area: 1/2/3/3;
+  display: grid;
+  align-content: space-between;
+}
+label {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-weight: 600;
+  gap: 0;
+}
+output {
+  font: var(--mono);
+  color: var(--dim);
+}
+input {
+  width: 100%;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  height: 44px;
+}
+input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--hot) var(--v), #606265 var(--v));
+}
+input::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 28px;
+  margin-top: -11px;
+  background: linear-gradient(#ddd 46%, #555 46% 54%, #ddd 54%);
+  border-radius: 4px;
+  box-shadow: 0 2px 4px #0007;
+}
+input {
+  accent-color: var(--hot);
+}
+@media (hover: hover) and (pointer: fine) {
+  button:enabled:hover {
+    filter: brightness(1.18);
+    color: white;
+    background-color: #343639;
+  }
+  #play:hover {
+    color: black;
+  }
+}
+button:active,
+.held {
+  transform: translateY(2px);
+  filter: brightness(0.9);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  button:active,
+  .held {
+    transform: none;
+  }
+}
+[hidden] {
+  display: none !important;
+}
+.rack,
+.tempo,
+#private,
+#sampleControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rack {
+  margin: 0 0 8px;
+}
+.rack label {
+  gap: 8px;
+  font-size: 14px;
+  color: var(--dim);
+  flex-wrap: nowrap;
+}
+.rack input {
+  width: 100px;
+}
+.rack output {
+  min-width: 35px;
+}
+.rack label:first-of-type {
+  margin-left: auto;
+}
+select,
+.tempo,
+.degree,
+#private button {
+  font:
+    600 14px 'Segoe UI',
+    sans-serif;
+  border: 1px solid #626568;
+  background: #222426;
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 0 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.tempo {
+  padding: 0;
+  gap: 0;
+  flex-wrap: nowrap;
+}
+.tempo label {
+  font: var(--mono);
+  color: var(--dim);
+}
+.tempo button {
+  padding: 0 12px;
+  font-size: 18px;
+}
+.tempo #tap {
+  width: 64px;
+  font-size: 14px;
+  border-left: 1px solid #505255;
+  border-radius: 0;
+}
+#bpm {
+  width: 48px;
+  color: var(--ink);
+  font:
+    600 20px Consolas,
+    monospace;
+  border: none;
+  text-align: center;
+  cursor: text;
+  appearance: textfield;
+}
+#bpm::-webkit-inner-spin-button {
+  appearance: none;
+}
+article {
+  border-top: 1px solid var(--line);
+  padding: 16px 0 0;
+}
+article h2 {
+  font-size: 20px;
+  margin-right: 12px;
+}
+#palette {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+}
+.degree[aria-pressed='true'] {
+  border-color: var(--hot);
+  color: var(--hot);
+  background: #36261f;
+}
+#palette button {
+  font-size: 16px;
+}
+.harmony {
+  display: grid;
+  grid-template-columns: 7fr 1fr;
+  gap: 8px;
+}
+#seven {
+  border: 1px solid #777;
+  background: #26282a;
+  color: var(--ink);
+}
+#seven[aria-pressed='true'] {
+  color: var(--hot);
+  border-color: var(--hot);
+}
