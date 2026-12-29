@@ -177,6 +177,13 @@ async function checkPanel(page,mobile) {
   assert(await js("document.documentElement.scrollWidth<=innerWidth"))
   for(const name of ['amp','scan','tone'])for(const stage of ['A','D','R']){
     const k=name+stage
+    // A small drawn circle still needs the full invisible square to catch a touch.
+    await pos('#'+k)
+    assert(await js(`(()=>{
+      const handle=$('${k}'), r=handle.getBoundingClientRect()
+      return [[1,1],[43,1],[1,43],[43,43]].every(([x,y])=>
+        document.elementFromPoint(r.x+x,r.y+y)===handle)
+    })()`),k+' hit area')
     const before=await js('[state.'+k+',state.'+name+'S,stack().length]')
     await slide('#'+k,.5,.5,before[0]>450?-16:16,stage==='D'?20:0)
     const after=await js('[state.'+k+',state.'+name+'S,stack().length]')

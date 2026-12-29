@@ -93,6 +93,7 @@ nav a[href="#synth"] { min-width:44px; justify-content:center }
   cursor:ew-resize;
   background:transparent;
   border:none;
+  border-radius:0;
   padding:0;
 }
 #synth .handle:nth-of-type(2) { cursor:move }

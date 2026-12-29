@@ -19,6 +19,8 @@ Restart it after editing files under `public/`, then open the new URL.
 
 ## Make a loop
 
+On narrow screens, drag the numbered ruler above a grid to scroll sideways without editing the pattern.
+
 1. Click **Play**. Tap a kick pad or drag across the hi-hat row to paint several hits. Press A, S, D or F to audition a row.
 2. Pick a key and scale. Drag a chord onto the lane, then pull its right edge to hold it longer. Use **7th** to switch from triads to seventh chords.
 3. Draw notes on the piano roll. Drag a note up or down to change pitch. Tap it to remove it. Use Ctrl+Z or Cmd+Z to undo a gesture.

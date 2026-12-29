@@ -34,11 +34,13 @@ Each preset played A3 for one second. The power centroid uses a Hann window from
 
 The display samples the same table as the audio thread. The worklet reports the current frame of the latest note. In reduced motion the right marker tracks modulation while the selected curve stays still. The amplitude, position and filter plots each have three draggable handles. The middle one controls both decay and sustain.
 
-The [browser test](../qa/wavetable.mjs) measured 29 synth controls at least 44 by 44 CSS pixels at both 1440 and 375 pixels. Choosing Pad and dragging the table took 461 ms with automated mouse input and 498 ms with emulated touch. The tests also exercised arrow keys and one-step undo. No first-time user or physical phone was tested.
+The [browser test](../qa/wavetable.mjs) measured 29 synth controls at least 44 by 44 CSS pixels at both 1440 and 375 pixels. Choosing Pad and dragging the table took 507 ms with automated mouse input and 485 ms with emulated touch. The tests also exercised arrow keys and one-step undo. No first-time user or physical phone was tested.
+
+A separate reviewer inspected the full pattern and expanded synth captures at both widths. They found the controls legible and flagged that horizontal scrolling was hard to discover on the narrow grids. In a follow-up touch test, each numbered ruler scrolled 110 CSS pixels without changing the pattern or undo history. All nine envelope handles accepted input at all four corners of their 44 by 44 pixel targets.
 
 ## Load and transitions
 
-Chrome rendered eight seconds in 233.5 ms, about 34 times real time, including worklet node creation. At 180 BPM a five-note chord and three melody notes retriggered every eighth note, with five unison voices per pitch. After 512 startup samples, neither channel had a silent or non-finite block across 2,996 blocks of 128 samples. Output peaks were 0.503 and 0.476. This offline test cannot detect hardware dropouts.
+Chrome rendered eight seconds in 251.6 ms, about 32 times real time, including worklet node creation. At 180 BPM a five-note chord and three melody notes retriggered every eighth note, with five unison voices per pitch. After 512 startup samples, neither channel had a silent or non-finite block across 2,996 blocks of 128 samples. Output peaks were 0.503 and 0.476. This offline test cannot detect hardware dropouts.
 
 Across five presets and three gate lengths, the largest extra sample change at release or retrigger was 0.00081 after subtracting the continuing waveform's slope. A forced stop fades over 8 ms. These checks cannot establish audible quality.
 
