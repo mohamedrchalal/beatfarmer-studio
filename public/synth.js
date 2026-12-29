@@ -13,7 +13,7 @@
     if (n === 1) return 1
     const bell = (center, width) => Math.exp(-(((n - center) / width) ** 2))
     switch (table) {
-      case 0: return (0.6 * bell(2 + x * 4, 1.2) + 0.35 * bell(6 + x * 9, 1.4)) / Math.sqrt(n)
+      case 0: return (0.98 * bell(2 + x * 4, 1.2) + 0.56 * bell(6 + x * 9, 1.4)) / Math.sqrt(n)
       case 1: return (n % 2 ? 1 : x) * 1.65 / n ** (2.2 - 1.3 * x)
       case 2: return (0.25 + 2.6 * bell(3 + x * 24, 2.2)) / n ** 0.81
       case 3: return Math.cos(0.45 * n + 5 * x) * (0.8 + x) / n ** 1.14
@@ -91,7 +91,7 @@
       this.k = 1 / (0.62 + p.wtRes * 0.045)
       this.l1 = this.l2 = this.r1 = this.r2 = 0
       for (let i = 0; i < this.count; i++) {
-        this.phase[i] = size * ((i * 0.381966) % 1)
+        this.phase[i] = size * i * 0.117
         this.pan[i] = this.spread(i) * p.wtWidth / 100
       }
     }

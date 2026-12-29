@@ -31,8 +31,8 @@ const preset = (core, amp, scan, tone) => {
   return Object.fromEntries(Object.keys(patchSpec).map((key, i) => [key, values[i]]))
 }
 const patches = {
-  Keys: preset([0, 29, 38, 17, 4, 2, 4, 52, 4100, 12, 10],
-    [7, 540, 35, 300], [6, 420, 8, 250], [5, 300, 15, 220]),
+  Keys: preset([0, 29, 38, 17, 4, 1, 4, 52, 4100, 12, 10],
+    [7, 490, 30, 300], [6, 420, 8, 250], [5, 300, 15, 220]),
   Bass: preset([1, 22, 32, 12, 0, 1, 0, 0, 380, 30, 21],
     [5, 165, 77, 82], [5, 160, 0, 90], [4, 125, 0, 80]),
   Pluck: preset([2, 39, 53, 29, 2, 1, 0, 0, 2200, 37, 27],

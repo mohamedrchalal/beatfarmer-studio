@@ -1,3 +1,4 @@
+nav a[href="#synth"] { min-width:44px; justify-content:center }
 #synth {
   grid-template-columns: minmax(0, 1.65fr) minmax(284px, 1fr);
   grid-template-areas: 'top presets' 'surface macros' 'details details';
@@ -62,7 +63,7 @@
 #basicSliders { display:grid; gap:8px }
 #synth label { min-width:0; font-size:14px }
 #synth input { flex:0 0 100%; margin:0; touch-action:pan-y }
-#more::after { content:'+'; font:20px var(--mono) }
+#more::after { content:'+'; font:20px monospace }
 #more[aria-expanded=true]::after { content:'−' }
 #details { grid-area:details; border-top:1px solid #434548; padding-top:16px }
 #envelopes,#fineSliders {
