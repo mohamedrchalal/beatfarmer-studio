@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/ui.css" />
     <link rel="stylesheet" href="/editor.css" />
     <link rel="stylesheet" href="/wavetable.css" />
+    <link rel="stylesheet" href="/lessons.css" />
     <script defer src="/studio.js"></script>
     <script defer src="/model.js"></script>
     <script defer src="/arrange.js"></script>
@@ -19,6 +20,7 @@
     <script defer src="/editor.js"></script>
     <script defer src="/song.js"></script>
     <script defer src="/live.js"></script>
+    <script defer src="/lessons.js"></script>
     <script defer src="/app.js"></script>
   </head>
   <body data-part="drums">
@@ -36,10 +38,30 @@
         <button id="solo" aria-pressed="false">Solo</button>
       </div>
       <button id="share" class="outline" data-icon="link">Copy link</button>
+      <button id="learn" class="outline" aria-label="Lessons" data-icon="learn" aria-expanded="false" aria-controls="lessons">
+        Lessons
+      </button>
       <button id="help" class="outline" data-icon="ask" aria-expanded="false" aria-controls="shortcuts">
         Shortcuts
       </button>
     </header>
+
+    <section id="coach" aria-labelledby="coachTitle" hidden>
+      <h3 id="coachTitle"></h3>
+      <p id="coachText"></p>
+      <div class="coachFoot">
+        <span id="coachDots" role="img"></span>
+        <button id="coachSkip"></button>
+        <button id="coachGo"></button>
+      </div>
+    </section>
+    <div id="spot" hidden></div>
+    <p id="coachSay" aria-live="polite"></p>
+
+    <div id="lessons" hidden>
+      <div id="lessonList"></div>
+      <button id="suggest" class="switch" role="switch" aria-checked="true">Suggest a lesson now and then</button>
+    </div>
 
     <div id="shortcuts" hidden>
       <dl>

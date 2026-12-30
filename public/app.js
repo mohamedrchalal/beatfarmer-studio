@@ -9,6 +9,7 @@ const icons = [
 ]
 const symbols = {
   link: 'M9 15l6-6M10 7l2-2a4 4 0 0 1 6 6l-2 2M14 17l-2 2a4 4 0 0 1-6-6l2-2',
+  learn: 'M3 6q5-1 9 2 4-3 9-2v12q-5-1-9 2-4-3-9-2zM12 8v12',
   ask: 'M9 9a3 3 0 1 1 4 3q-1 .6-1 2M12 17.6v.1M12 3a9 9 0 1 0 .01 0',
   undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3',
   redo: 'M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h3',
@@ -76,6 +77,9 @@ const stamp = (k) => (solo ? localStamps : stamps)[k] || ''
 // Changes happen at once. The message offers to take them back instead of asking first.
 function notice(text, undoable = false) {
   clearTimeout(message)
+  // A lesson says what comes next itself, and Undo is always in the bar above.
+  if (undoable && lesson) return void ($('toast').hidden = true)
+  makeRoom()
   $('notice').textContent = text
   $('toastUndo').hidden = !undoable
   $('toast').hidden = false
@@ -136,6 +140,7 @@ function edit(data, how) {
   state = next
   render()
   status()
+  if (how !== 'undo' && how !== 'redo') did('change')
   return id
 }
 function undo() {
@@ -268,13 +273,13 @@ function setupRange(b) {
       state = { ...state, [id]: slider.value }
       tune()
       state = saved
-    } else edit({ [id]: +b.value })
+    } else if (edit({ [id]: +b.value })) did(id)
   }
   b.onpointerup = (e) => {
     if (slider?.pointer !== e.pointerId) return
     const v = slider.value
     slider = null
-    if (v !== undefined) edit({ [id]: v })
+    if (v !== undefined && edit({ [id]: v })) did(id)
     render()
   }
   b.onpointercancel = cancelSlider
@@ -308,6 +313,7 @@ function render() {
   $('record').setAttribute('aria-pressed', recording)
   $('play').innerHTML = running ? svg('M5 5H19V19H5Z') + 'Stop' : svg('M6 3L21 12L6 21Z') + 'Play'
   tune()
+  renderLessons()
 }
 function guidance() {
   if (recording) return 'Play the pads, A S D F, 1 to 7 or Z to /'
@@ -367,7 +373,9 @@ function initControls() {
   $('grid').onchange = () => edit({ grid: +$('grid').value })
   // Chords are stored by scale degree and move with the key. The melody is moved to match.
   for (const id of ['key', 'minor'])
-    $(id).onchange = () => edit(ideas.changeKey(state, +$('key').value, +$('minor').value))
+    $(id).onchange = () => {
+      if (edit(ideas.changeKey(state, +$('key').value, +$('minor').value))) did('key')
+    }
   for (const [id, key, hearId] of [
     ['shapeChords', 'instrument', 'hear-instrument'],
     ['shapeMelody', 'lead', 'hear-lead'],
@@ -396,10 +404,6 @@ function initControls() {
       notice('Could not copy · Use the address bar')
     }
   }
-  $('help').onclick = () => {
-    $('shortcuts').hidden = !$('shortcuts').hidden
-    $('help').setAttribute('aria-expanded', !$('shortcuts').hidden)
-  }
   const undoButton = $('undo')
   let undoTouch
   undoButton.onpointerdown = (e) => {
@@ -420,7 +424,7 @@ function initControls() {
   setupLocal()
   document.onkeydown = (e) => {
     if (e.key === 'Escape') {
-      if (!gesture && !slider && !waveDrag && pick) setPick(null)
+      if (!busyHands()) pick ? setPick(null) : leaveLesson()
       cancelWaveDrag()
       cancelGesture()
       cancelSlider()

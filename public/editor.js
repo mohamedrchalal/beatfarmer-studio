@@ -214,6 +214,8 @@ function syncView(tick, except) {
   markView()
 }
 function followPlayhead(t) {
+  // A lesson that asks for a tap on the grid needs the grid to stay put.
+  if (lessonOnGrid()) return
   if (!follow || t < 0 || gesture || pan) return
   const width = viewTicks()
   if (width >= total() - 0.5) return
@@ -452,7 +454,7 @@ function eventPatch(old, row, x, len, code = 0) {
   return patch
 }
 function remove(n) {
-  if (n) edit({ [n.key]: 0 })
+  if (n && edit({ [n.key]: 0 })) did({ d: 'step', c: 'chord', n: 'remove' }[n.key[0]])
 }
 function cancelGesture() {
   if (gesture) {
@@ -694,7 +696,7 @@ function finishGesture(e) {
   cancelGesture()
   if (!dest) return
   if (g.drum) {
-    if (!g.single || !g.moved) edit(g.patch)
+    if ((!g.single || !g.moved) && edit(g.patch)) did('step')
     return
   }
   if (!g.moved) {
@@ -703,6 +705,7 @@ function finishGesture(e) {
   }
   if (!dest.patch) return notice('Occupied · Choose a free step')
   const done = edit(dest.patch)
+  if (done) did(dest.row === 'c' ? 'chord' : g.old && !g.resize ? 'move' : 'note')
   if (done && g.moved && !g.button && (g.resize || !g.old)) newLength[g.row[0]] = dest.len
   if (done && g.old && !running) {
     if (dest.row === 'c')
@@ -739,12 +742,13 @@ function keyEdit(e) {
     if (old) return remove(old)
     if (!['Enter', ' '].includes(e.key)) return
     if (drum) {
-      edit({ [row + '_' + x]: 1 })
+      if (edit({ [row + '_' + x]: 1 })) did('step')
       if (!running) preview(+row[1])
     } else {
       const len = Math.min(newLength[row[0]], room(row, x))
-      if (edit(eventPatch(null, row, x, len, choice)) && !running)
-        row === 'c' ? audition() : hear(+row.slice(1))
+      if (!edit(eventPatch(null, row, x, len, choice))) return
+      if (!running) row === 'c' ? audition() : hear(+row.slice(1))
+      did(row === 'c' ? 'chord' : 'note')
     }
     return
   }
@@ -769,6 +773,7 @@ function keyEdit(e) {
     const patch = eventPatch(old, dest, t, old.len, old.code)
     if (patch && edit(patch)) {
       focusStep(dest, t)
+      if (row[0] === 'n') did('move')
       if (row[0] === 'n' && !running) hear(+dest.slice(1))
     }
     return

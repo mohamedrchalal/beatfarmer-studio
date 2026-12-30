@@ -75,8 +75,8 @@ try {
   // Startup should load only the client source and the local session.
   const resources = await js("performance.getEntriesByType('resource').map(r=>r.name)")
   const assets = [
-    ...['app', 'arrange', 'audio', 'editor', 'ideas', 'live', 'model', 'song', 'studio', 'synth', 'wavetable'].map((f) => f + '.js'),
-    ...['tokens', 'ui', 'editor', 'wavetable'].map((f) => f + '.css'),
+    ...['app', 'arrange', 'audio', 'editor', 'ideas', 'lessons', 'live', 'model', 'song', 'studio', 'synth', 'wavetable'].map((f) => f + '.js'),
+    ...['tokens', 'ui', 'editor', 'lessons', 'wavetable'].map((f) => f + '.css'),
   ]
   for (const asset of assets) assert(resources.includes(root + '/' + asset), asset)
   for (const url of resources) {

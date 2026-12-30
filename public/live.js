@@ -7,9 +7,11 @@ const drumKeys = ['KeyA', 'KeyS', 'KeyD', 'KeyF'],
   noteKeys = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash']
 
 function setRecording(on) {
-  if (on && !recording) take++
+  const changed = on !== recording
+  if (on && changed) take++
   recording = on
   if (!on) skipOnce.clear()
+  if (changed) did(on ? 'record' : 'recorded')
 }
 function toggleRecord() {
   if (!ready) return
@@ -54,6 +56,7 @@ function record(row, t, len, value) {
 }
 function strike(r) {
   preview(r)
+  did('strike')
   if (!recording) return
   const t = nearestStep()
   if (t !== null) record('d' + r, t, 1, 1)

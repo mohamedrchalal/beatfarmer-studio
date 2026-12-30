@@ -27,6 +27,8 @@ function assets() {
     'editor.js',
     'song.js',
     'live.js',
+    'lessons.js',
+    'lessons.css',
     'app.js',
     'fonts/barlow-condensed-latin-700-normal.woff2',
     'fonts/barlow-condensed-latin-800-normal.woff2',

@@ -1,0 +1,229 @@
+/* The lesson card is light, like the message at the bottom, so guidance never looks like a control. */
+#coach {
+  position: fixed;
+  z-index: 36;
+  width: 304px;
+  max-width: calc(100vw - 24px);
+  padding: 14px 8px 8px 16px;
+  border-radius: 8px;
+  color: var(--band-ink);
+  background: var(--surface-light-band);
+}
+#coach h3 {
+  padding-right: 8px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+#coachText:empty {
+  display: none;
+}
+#coachText {
+  margin-top: 4px;
+  padding-right: 8px;
+  color: var(--band-text-muted);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.coachFoot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+}
+#coachDots {
+  display: flex;
+  gap: 6px;
+  margin-right: auto;
+}
+#coachDots i {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--band-text-muted);
+  border-radius: 50%;
+  transition: background-color var(--duration-base) var(--easing-standard);
+}
+#coachDots .now {
+  border-color: var(--band-signal-alert);
+}
+#coachDots .on {
+  border-color: var(--band-signal-alert);
+  background: var(--band-signal-alert);
+}
+#coach button {
+  color: var(--band-text-muted);
+}
+#coach button:is(:hover, :active) {
+  color: var(--band-ink);
+  background: var(--band-surface-pressed) !important;
+}
+#coach button:focus-visible {
+  outline-color: var(--band-ink);
+  outline-offset: -2px;
+}
+#coach #coachGo {
+  color: var(--surface-light-band);
+  background: var(--band-ink);
+}
+#coach #coachGo:is(:hover, :active) {
+  color: var(--surface-light-band);
+  background: var(--surface-pressed) !important;
+}
+/* A point on the edge nearest the control. */
+#coach:is(.under, .over):not(.apart)::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--tip) - 7px);
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+#coach.under::before {
+  top: -6px;
+}
+#coach.over::before {
+  bottom: -6px;
+}
+/* With nothing to point at it rests in the corner. */
+#coach.docked {
+  bottom: 24px;
+  left: var(--side);
+}
+#spot {
+  position: fixed;
+  z-index: 11;
+  border: 3px solid var(--primary);
+  border-radius: 10px;
+  pointer-events: none;
+}
+#spot.front {
+  z-index: 35;
+}
+:is(#coach, #spot)[data-glide] {
+  transition:
+    left var(--duration-base) var(--easing-standard),
+    top var(--duration-base) var(--easing-standard),
+    width var(--duration-base) var(--easing-standard),
+    height var(--duration-base) var(--easing-standard);
+}
+#coachSay {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+/* The list of lessons, opened from the header */
+#lessons {
+  margin: 4px var(--side) 16px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--surface-card);
+}
+#lessonList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 4px;
+}
+.lesson {
+  justify-content: space-between;
+  min-height: 60px;
+  text-align: left;
+}
+.lesson small {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-body);
+  font-size: 13px;
+  font-weight: 400;
+}
+.lesson svg {
+  color: var(--melody);
+  visibility: hidden;
+}
+.lesson.done svg {
+  visibility: visible;
+}
+#suggest {
+  width: auto;
+  gap: 16px;
+  margin: 4px 12px 0;
+}
+
+/* The connection note tucks under the name to make room for Lessons. */
+@media (max-width: 960px) {
+  header {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-auto-columns: auto;
+    gap: 2px 8px;
+  }
+  header > * {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+  header h1 {
+    grid-row: 1;
+    align-self: end;
+  }
+  header #status {
+    grid-area: 2 / 1;
+    align-self: start;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+    line-height: 1;
+    text-align: left;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 760px) {
+  #coach.docked {
+    bottom: 76px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  #learn {
+    order: 1;
+    width: 44px;
+    padding: 0;
+  }
+  #learn span {
+    display: none;
+  }
+  .mode {
+    order: 2;
+  }
+  #song.empty #newBeat {
+    order: -1;
+  }
+  .lesson {
+    min-height: 56px;
+  }
+}
+@media (max-width: 359px) {
+  header h1 {
+    font-size: 18px;
+  }
+  header h1 svg {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  #coach {
+    border: 1px solid CanvasText;
+  }
+  #coach::before {
+    display: none;
+  }
+  #spot {
+    border-color: Highlight;
+  }
+  #coachDots .on {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

@@ -35,6 +35,7 @@ function setPick(next) {
     if (pick.parts.length === 1 && tab !== 'synth') openTab(partNames[pick.parts[0]])
   }
   render()
+  if (pick) did('pick')
 }
 function pickCell(bar, part, extend) {
   const parts = part ? [part] : everyPart
@@ -76,6 +77,7 @@ function showTab() {
   }
   if (tab === 'synth') renderWavetable()
   describe()
+  placeCard()
 }
 
 function buildStrip() {
@@ -315,12 +317,16 @@ const tools = {
 function useTool(id) {
   if (!ready) return
   if (reasons[id]) return notice(reasons[id])
+  const before = [state, pick, loopOn]
   tools[id]()
+  if (state !== before[0] || pick !== before[1] || loopOn !== before[2]) did(id)
 }
 function writeIdea(part, clip, name, extra) {
   const t = target()
   if (part === 'n') showNotes(clip.map((n) => +n.row.slice(1)))
-  if (apply(arrange.write(state, t, part, clip, extra), name + ' in ' + barsText(t)) && !running) play()
+  if (!apply(arrange.write(state, t, part, clip, extra), name + ' in ' + barsText(t))) return
+  if (!running) play()
+  did({ d: 'groove', c: 'progression', n: 'idea' }[part])
 }
 
 function initSong() {
@@ -427,13 +433,16 @@ function initSong() {
   }
   $('fill').onclick = () => {
     const t = target()
-    if (apply(ideas.fill(state, t, Math.random), 'Fill at the end of ' + barsText({ from: t.to - 1, to: t.to })) && !running)
-      play()
+    if (!apply(ideas.fill(state, t, Math.random), 'Fill at the end of ' + barsText({ from: t.to - 1, to: t.to }))) return
+    if (!running) play()
+    did('fill')
   }
   $('newBeat').onclick = () => {
     const { name, patch } = ideas.beat(state, Math.random)
     base = 60
-    if (apply(patch, name + ' beat at ' + patch.bpm + ' BPM', null) && !running) play()
+    if (!apply(patch, name + ' beat at ' + patch.bpm + ' BPM', null)) return
+    if (!running) play()
+    did('beat')
   }
 }
 function renderIdeas() {

@@ -567,6 +567,7 @@ function play(countIn) {
     schedule()
     clock = setInterval(schedule, 20)
     draw()
+    if (!counted) did('play')
   })
 }
 let studioKit
@@ -579,6 +580,7 @@ function boot() {
     initWavetable()
     initSong()
     initLive()
+    initLessons()
     loaded = true
     document.querySelectorAll('button,input,select').forEach((b) => (b.disabled = false))
     render()

@@ -39,7 +39,7 @@ export async function close() {
     }
   }
 }
-export async function browser(port, width, height, hash = '') {
+export async function browser(port, width, height, hash = '', { lessons = false } = {}) {
   const chrome = findChrome()
   mkdirSync('evidence', { recursive: true })
   const dir = mkdtempSync(resolve('evidence/profile-'))
@@ -114,6 +114,11 @@ export async function browser(port, width, height, hash = '') {
       ws.send(JSON.stringify({ method, params, id }))
     })
   for (const method of ['Runtime.enable', 'Page.enable', 'Network.enable']) await send(method)
+  // The lessons have a suite of their own. Everywhere else they would sit on top of what is tested.
+  if (!lessons)
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `try{localStorage.setItem('beatfarmer.lessons','{"done":["first"],"off":true}')}catch{}`,
+    })
   await send('Emulation.setDeviceMetricsOverride', {
     width,
     height,

@@ -45,7 +45,7 @@ function finishWaveDrag(e) {
   if (waveDrag?.pointer !== e.pointerId) return
   const {patch} = waveDrag
   waveDrag = null
-  edit(patch)
+  if (edit(patch) && 'wtPosition' in patch) did('wave')
   renderWavetable()
   sendPatch()
 }
@@ -62,7 +62,7 @@ function waveKeys(e, horizontal, vertical = horizontal) {
   else if (e.key === ' ' || e.key === 'Enter') {e.preventDefault();wavePreview();return}
   else return
   e.preventDefault()
-  edit({[key]:adjust(key,value)})
+  if (edit({[key]:adjust(key,value)}) && key === 'wtPosition') did('wave')
   if (!running && !e.repeat) wavePreview()
 }
 function bindDrag(el, keys, move) {
@@ -214,6 +214,7 @@ function initWavetable() {
     b.onclick=()=>{
       const route=state.lead===WT||state.instrument===WT?{}:{lead:WT}
       edit({...patch,...route})
+      did('patch')
       wavePreview()
     }
   }
