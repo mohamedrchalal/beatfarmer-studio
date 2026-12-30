@@ -156,7 +156,7 @@ async function checkPanel(page,mobile) {
     await wait(110)
   }
   await tap('#solo')
-  await tap('nav a[href="#synth"]')
+  await tap('#tab-synth')
   const t=Date.now()
   await tap('#patches button:nth-child(4)')
   await check('state.lead===WT && !!synth && synthActive')
@@ -200,7 +200,7 @@ async function checkPanel(page,mobile) {
   }
   for(const id of await js('Object.keys(fields)')){
     const before=await js('[state.'+id+',stack().length]')
-    await slide('#'+id,.35,.5,30,0)
+    await slide('#'+id,.35,.5,60,0)
     const after=await js('[state.'+id+',stack().length]')
     assert.notEqual(after[0],before[0],id)
     assert.equal(after[1],before[1]+1,id)

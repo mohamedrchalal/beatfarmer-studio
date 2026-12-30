@@ -5,220 +5,287 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>BeatFarmer Studio</title>
     <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/ui.css" />
+    <link rel="stylesheet" href="/editor.css" />
+    <link rel="stylesheet" href="/wavetable.css" />
     <script defer src="/studio.js"></script>
     <script defer src="/model.js"></script>
+    <script defer src="/arrange.js"></script>
+    <script defer src="/ideas.js"></script>
     <script defer src="/synth.js"></script>
     <script defer src="/wavetable.js"></script>
     <script defer src="/audio.js"></script>
     <script defer src="/editor.js"></script>
+    <script defer src="/song.js"></script>
+    <script defer src="/live.js"></script>
     <script defer src="/app.js"></script>
-    <link rel="stylesheet" href="/editor.css" />
-    <link rel="stylesheet" href="/wavetable.css" />
   </head>
-  <body>
+  <body data-part="drums">
     <header>
-      <strong>
+      <h1>
         <svg viewBox="0 0 36 32" aria-hidden="true">
           <path
             d="M2 4h6q10 0 10 12H12Q2 16 2 4M34 0h-5Q19 0 19 12h4Q34 12 34 0M1 18h5q9 0 12 10 3-13 17-13v4q-10 1-13 12h-8Q12 22 1 22Z" />
         </svg>
         BeatFarmer
-      </strong>
+      </h1>
       <span id="status" role="status">Starting…</span>
-      <div class="mode">
+      <div class="segmented mode" role="group" aria-label="Who can edit">
         <button id="jam" aria-pressed="true">Shared jam</button>
         <button id="solo" aria-pressed="false">Solo</button>
       </div>
-      <button id="share">
-        <svg viewBox="0 0 24 24">
-          <path d="m9 15 6-6m-4-3 2-2a5 5 0 0 1 7 7l-3 3m-4 4-2 2a5 5 0 0 1-7-7l3-3" />
-        </svg>
-        Copy link
+      <button id="share" class="outline" data-icon="link">Copy link</button>
+      <button id="help" class="outline" data-icon="ask" aria-expanded="false" aria-controls="shortcuts">
+        Shortcuts
       </button>
     </header>
-    <main>
-      <div class="bar">
+
+    <div id="shortcuts" hidden>
+      <dl>
+        <div><dt><kbd>Space</kbd></dt><dd>Play or stop</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>Record what you play</dd></div>
+        <div><dt><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd></dt><dd>Kick, snare, hi-hat, crash</dd></div>
+        <div><dt><kbd>1</kbd> to <kbd>7</kbd></dt><dd>Chords in the key</dd></div>
+        <div><dt><kbd>Z</kbd> to <kbd>/</kbd></dt><dd>Melody notes in the key</dd></div>
+        <div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo, or redo with Shift</dd></div>
+        <div><dt><kbd>Ctrl</kbd> <kbd>D</kbd></dt><dd>Duplicate the picked bars</dd></div>
+        <div><dt><kbd>Ctrl</kbd> <kbd>C</kbd>, <kbd>V</kbd></dt><dd>Copy and paste bars</dd></div>
+        <div><dt>Arrows</dt><dd>Move between steps</dd></div>
+        <div><dt><kbd>Alt</kbd> arrows</dt><dd>Move a note or chord</dd></div>
+        <div><dt><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></dt><dd>Make it shorter or longer</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Cancel a drag or let go of the bars</dd></div>
+      </dl>
+    </div>
+
+    <div class="deck">
+      <div class="transport" role="group" aria-label="Playback">
         <button id="play">Play</button>
-        <div class="tempo">
-          <button id="down" aria-label="Slower">−</button>
+        <button id="record" class="outline" data-icon="record" aria-pressed="false">Record</button>
+        <div class="edits">
+          <button id="undo" class="outline" data-icon="undo">Undo</button>
+          <button id="redo" class="outline" data-icon="redo">Redo</button>
+        </div>
+      </div>
+      <div class="setup" role="group" aria-label="Tempo and key">
+        <div class="field tempo">
+          <button id="down" aria-label="Slower" data-icon="minus"></button>
           <label>
             <input id="bpm" aria-label="Tempo" type="number" min="40" max="240" value="120" />
             BPM
           </label>
-          <button id="up" aria-label="Faster">+</button>
+          <button id="up" aria-label="Faster" data-icon="plus"></button>
           <button id="tap">Tap</button>
         </div>
-        <div id="loop">
-          <label>
-            <input
-              id="bars"
-              type="number"
-              min="1"
-              max="32"
-              aria-label="Loop length in bars"
-              title="1 to 32 bars"
-              value="1" />
+        <label class="slider">
+          <span>Swing</span>
+          <input type="range" aria-label="Swing" id="swing" min="0" max="60" />
+          <output></output>
+        </label>
+        <div class="keys">
+          <span>Key</span>
+          <select id="key" aria-label="Key"></select>
+          <select id="minor" aria-label="Scale">
+            <option value="0">Major</option>
+            <option value="1">Minor</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <section id="song" aria-labelledby="songTitle">
+      <div class="songGrid">
+        <div class="songRail">
+          <h2 id="songTitle">Song</h2>
+          <label class="count">
+            <input id="bars" type="number" min="1" max="32" aria-label="Loop length in bars" value="1" />
             <span id="unit">bar</span>
           </label>
-          <select id="quick" aria-label="Quick loop length">
-            <option value="">bars</option>
-            <option value="1">1 bar</option>
-            <option value="2">2 bars</option>
-            <option value="4">4 bars</option>
-            <option value="8">8 bars</option>
-          </select>
-          <div id="presets"></div>
         </div>
-        <label id="resolution">
-          Grid
+        <div id="strip"></div>
+      </div>
+      <div class="songTools">
+        <div id="target" role="group" aria-label="Picked bars">
+          <button id="less" aria-label="One bar fewer" data-icon="minus"></button>
+          <span id="targetText" aria-live="polite">Whole loop</span>
+          <button id="extend" aria-label="One bar more" data-icon="plus"></button>
+        </div>
+        <button id="only" class="quiet" aria-pressed="false">Only drums</button>
+        <button id="duplicate" class="quiet" data-icon="duplicate">Duplicate</button>
+        <button id="repeat" class="quiet" data-icon="repeat">Repeat to end</button>
+        <button id="vary" class="quiet" data-icon="vary">Vary</button>
+        <button id="loopThese" class="quiet" data-icon="loop" aria-pressed="false">Loop these</button>
+        <button id="copy" class="quiet" data-icon="copy">Copy</button>
+        <button id="paste" class="quiet" data-icon="paste">Paste</button>
+        <button id="clear" class="quiet" data-icon="x">Clear</button>
+        <button id="remove" class="quiet" data-icon="trash">Delete bars</button>
+        <button id="newBeat" class="outline" data-icon="spark">New beat</button>
+      </div>
+    </section>
+
+    <main>
+      <nav id="tabs" role="tablist" aria-label="Part">
+        <button role="tab" id="tab-drums" data-part="drums" aria-controls="panel-drums" data-icon="drums">Drums</button>
+        <button role="tab" id="tab-chords" data-part="chords" aria-controls="panel-chords" data-icon="chords">Chords</button>
+        <button role="tab" id="tab-melody" data-part="melody" aria-controls="panel-melody" data-icon="note">Melody</button>
+        <button role="tab" id="tab-synth" data-part="synth" aria-controls="panel-synth" data-icon="wave">Synth</button>
+      </nav>
+      <div class="viewTools">
+        <label>
+          <span>Grid</span>
           <select id="grid" aria-label="Grid resolution">
             <option value="8">1/8</option>
             <option selected value="16">1/16</option>
             <option value="32">1/32</option>
           </select>
         </label>
-        <button id="undo" disabled>Undo</button>
-        <span id="notice" hidden role="status"></span>
+        <div class="zoom">
+          <span id="zoomLabel">Bars in view</span>
+          <div class="segmented" id="zoom" role="group" aria-labelledby="zoomLabel">
+            <button data-zoom="1">1</button>
+            <button data-zoom="2">2</button>
+            <button data-zoom="4">4</button>
+          </div>
+        </div>
+        <button id="follow" class="chip" aria-pressed="true" data-icon="follow">Follow</button>
+        <p id="guide"></p>
       </div>
-      <nav>
-        <a href="#drums">Drums</a>
-        <a href="#chords">Chords</a>
-        <a href="#melody">Melody</a>
-        <a href="#synth">Synth</a>
-        <button id="help" aria-expanded="false">Controls</button>
-      </nav>
-      <div id="shortcuts" hidden>
-        Drag the ruler to scroll. Use the bar selector to jump. Tap a block to remove it. Drag its body
-        to move or its right edge to resize. Arrows navigate. Alt + arrows move. Shift + left or right
-        resizes. Enter toggles. Delete removes. Ctrl + Z undoes. Escape cancels.
+
+      <div id="timeline">
+        <article id="drums" aria-labelledby="drumsTitle">
+          <div class="rail head"><h2 id="drumsTitle">Drums</h2></div>
+          <div class="across" id="topRuler"></div>
+          <div class="rail" id="pads"></div>
+          <div class="across" id="hits"></div>
+        </article>
+
+        <article id="chords" aria-labelledby="chordsTitle">
+          <div class="rail head"><h2 id="chordsTitle">Chords</h2></div>
+          <div class="across harmony">
+            <div id="palette"></div>
+            <button id="seven" aria-pressed="false">7th</button>
+          </div>
+          <div class="rail brush"><output id="brush"></output></div>
+          <div class="across" id="lane"></div>
+        </article>
+
+        <article id="melody" aria-labelledby="melodyTitle">
+          <div class="rail head">
+            <h2 id="melodyTitle">Melody</h2>
+            <div class="octave" role="group" aria-label="Octave">
+              <button id="octDown" aria-label="Lower notes" data-icon="down"></button>
+              <button id="octUp" aria-label="Higher notes" data-icon="up"></button>
+            </div>
+          </div>
+          <div class="across" id="noteRuler"></div>
+          <div class="rail" id="keyboard"></div>
+          <div class="across" id="roll"></div>
+        </article>
       </div>
-      <article id="drums">
-        <div class="rack">
-          <h2>Drums</h2>
+
+      <aside id="panel" aria-label="Ideas and sound">
+        <section id="panel-drums" role="tabpanel" aria-labelledby="tab-drums" data-part="drums">
+          <div class="panelHead"><h3>Grooves</h3><span class="into"></span></div>
+          <div id="grooves" class="cards"></div>
+          <div class="pair">
+            <button id="fill" class="outline" data-icon="fill">Add a fill</button>
+          </div>
+          <div class="panelHead"><h3>Sound</h3></div>
           <select id="kit" aria-label="Drum kit">
             <option value="1">Studio kit</option>
             <option value="0">Original kit</option>
             <option value="3">Deep kit</option>
             <option value="4">Tight kit</option>
-            <option disabled value="-1">Custom kit</option>
+            <option disabled value="-1">Mixed kit</option>
           </select>
-          <label>
-            Level
+          <div id="mix"></div>
+          <label class="slider">
+            <span>All drums</span>
             <input type="range" aria-label="Drum level" id="drumLevel" min="0" max="100" />
             <output></output>
           </label>
-          <label>
-            Swing
-            <input type="range" aria-label="Swing" id="swing" min="0" max="60" />
-            <output></output>
-          </label>
-          <button id="clear">Clear drums</button>
-        </div>
-        <div id="drumRack"></div>
-        <div class="tip">
-          <span id="guide">Tap a pad or drag to paint</span>
-          <span class="keys">A S D F · Drums &nbsp; / &nbsp; Space · Play</span>
-        </div>
-      </article>
-      <article id="chords">
-        <div class="rack">
-          <h2>Chords</h2>
+        </section>
+
+        <section id="panel-chords" role="tabpanel" aria-labelledby="tab-chords" data-part="chords">
+          <div class="panelHead"><h3>Progressions</h3><span class="into"></span></div>
+          <div id="progressions" class="rows"></div>
+          <div class="panelHead"><h3>Sound</h3></div>
           <div class="pick">
             <select id="instrument" aria-label="Chord sound"></select>
-            <button id="hear-instrument" aria-label="Audition chord sound" title="Audition"></button>
+            <button id="hear-instrument" class="outline" data-icon="sound">Hear</button>
           </div>
-          <select id="key" aria-label="Tonic"></select>
-          <select id="minor" aria-label="Scale">
-            <option value="0">Major</option>
-            <option value="1">Natural minor</option>
-          </select>
-          <label>
-            Velocity
+          <button class="shape outline" id="shapeChords" data-icon="wave">Shape this sound</button>
+          <label class="slider">
+            <span>Velocity</span>
             <input type="range" aria-label="Velocity" id="velocity" min="1" max="100" />
             <output></output>
           </label>
-          <label>
-            Level
+          <label class="slider">
+            <span>Level</span>
             <input type="range" aria-label="Chord level" id="level" min="0" max="100" />
             <output></output>
           </label>
-        </div>
-        <div id="private" hidden>
-          <button id="device">Local sample</button>
-          <input type="file" accept="audio/*" hidden id="file" />
-          <span id="sampleControls" hidden>
-            <select id="root" aria-label="Root note"></select>
-            <button id="replace">Replace</button>
-          </span>
-        </div>
-        <div class="harmony">
-          <div id="palette"></div>
-          <button id="seven" aria-pressed="false">7th</button>
-        </div>
-        <div id="lane"></div>
-        <div class="tip">
-          <span id="hint"></span>
-          <span class="keys">Drag to move · Pull the right edge to resize</span>
-        </div>
-      </article>
-      <article id="melody">
-        <div class="rack">
-          <h2>Melody</h2>
+          <div id="private" hidden>
+            <button id="device" class="outline" data-icon="upload">Use your own sample</button>
+            <input type="file" accept="audio/*" hidden id="file" />
+            <span id="sampleControls" hidden>
+              <select id="root" aria-label="Root note"></select>
+              <button id="replace" class="outline">Replace</button>
+            </span>
+            <p id="sampleError" role="alert" hidden></p>
+          </div>
+        </section>
+
+        <section id="panel-melody" role="tabpanel" aria-labelledby="tab-melody" data-part="melody">
+          <div class="panelHead"><h3>Ideas</h3><span class="into"></span></div>
+          <div id="melodies" class="rows"></div>
+          <div class="panelHead"><h3>Notes</h3></div>
+          <button id="inKey" class="switch" role="switch" aria-checked="true">Only notes in the key</button>
+          <div class="panelHead"><h3>Sound</h3></div>
           <div class="pick">
             <select id="lead" aria-label="Melody sound"></select>
-            <button id="hear-lead" aria-label="Audition melody sound" title="Audition"></button>
+            <button id="hear-lead" class="outline" data-icon="sound">Hear</button>
           </div>
-          <select id="oct" aria-label="Piano octave">
-            <option value="48">C3 – C4</option>
-            <option value="60" selected>C4 – C5</option>
-            <option value="72">C5 – C6</option>
-          </select>
-          <span id="legend"></span>
-          <label>
-            Level
+          <button class="shape outline" id="shapeMelody" data-icon="wave">Shape this sound</button>
+          <label class="slider">
+            <span>Level</span>
             <input type="range" aria-label="Melody level" id="leadLevel" min="0" max="100" />
             <output></output>
           </label>
-        </div>
-        <div id="piano">
-          <div id="keyboard"></div>
-          <div id="roll"></div>
-        </div>
-        <div class="tip">
-          <span>Tap to add or remove · Drag to move or extend</span>
-          <span class="keys">Alt + arrows · Move &nbsp; / &nbsp; Shift + arrows · Resize</span>
-        </div>
-      </article>
-      <section id="synth" aria-labelledby="synthTitle">
-        <div class="wtTop">
-          <h2 id="synthTitle">Wavetable</h2>
-          <div id="routes" aria-label="Use wavetable on">
-            <button id="wtChords" aria-pressed="false">Chords</button>
-            <button id="wtMelody" aria-pressed="false">Melody</button>
+        </section>
+
+        <section id="panel-synth" role="tabpanel" aria-labelledby="tab-synth" data-part="synth">
+          <div id="synth">
+            <div class="wtTop">
+              <h3 id="synthTitle">Plays on</h3>
+              <div id="routes" role="group" aria-label="Use wavetable on">
+                <button id="wtChords" class="chip" aria-pressed="false">Chords</button>
+                <button id="wtMelody" class="chip" aria-pressed="false">Melody</button>
+              </div>
+              <button id="wtHear" class="outline" data-icon="sound" aria-label="Hear the synth">Hear</button>
+            </div>
+            <div id="patches" class="segmented" role="group" aria-label="Sound presets"></div>
+            <div id="waveView">
+              <canvas id="surface" tabindex="0" role="slider" aria-label="Wavetable position"
+                aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"></canvas>
+              <div class="waveCaption"><span>Drag up or down</span><output id="positionText"></output></div>
+            </div>
+            <div id="macros">
+              <label class="table"><span>Table</span><select id="wtTable"></select></label>
+              <div id="basicSliders"></div>
+              <button id="more" class="outline" aria-expanded="false" aria-controls="details">More controls</button>
+            </div>
+            <div id="details" hidden>
+              <div id="envelopes"></div>
+              <div id="fineSliders"></div>
+            </div>
           </div>
-          <button id="wtHear" aria-label="Audition wavetable">Hear</button>
-        </div>
-        <div id="patches" aria-label="Sound presets"></div>
-        <div id="waveView">
-          <canvas id="surface" tabindex="0" role="slider" aria-label="Wavetable position"
-            aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"></canvas>
-          <div class="waveCaption"><span>Drag up or down</span><output id="positionText"></output></div>
-        </div>
-        <div id="macros">
-          <label>Table<select id="wtTable"></select></label>
-          <div id="basicSliders"></div>
-          <button id="more" aria-expanded="false" aria-controls="details">More controls</button>
-        </div>
-        <div id="details" hidden>
-          <div id="envelopes"></div>
-          <div id="fineSliders"></div>
-        </div>
-      </section>
-      <footer>
-        <span id="privacy">Shared on this PC</span>
-        <span>Playback is local</span>
-      </footer>
+        </section>
+      </aside>
     </main>
+    <footer>
+      <span id="privacy">Shared on this PC</span>
+    </footer>
+    <div id="toast" role="status" hidden><span id="notice"></span><button id="toastUndo">Undo</button></div>
   </body>
 </html>

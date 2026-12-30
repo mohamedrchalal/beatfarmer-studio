@@ -74,12 +74,16 @@ try {
     check = b.check
   // Startup should load only the client source and the local session.
   const resources = await js("performance.getEntriesByType('resource').map(r=>r.name)")
-  const assets = ['app.js', 'audio.js', 'editor.css', 'editor.js', 'model.js', 'studio.js', 'ui.css', 'synth.js', 'wavetable.js', 'wavetable.css']
+  const assets = [
+    ...['app', 'arrange', 'audio', 'editor', 'ideas', 'live', 'model', 'song', 'studio', 'synth', 'wavetable'].map((f) => f + '.js'),
+    ...['tokens', 'ui', 'editor', 'wavetable'].map((f) => f + '.css'),
+  ]
   for (const asset of assets) assert(resources.includes(root + '/' + asset), asset)
   for (const url of resources) {
     if (url === 'data:,') continue
     assert.equal(new URL(url).origin, root)
-    assert([...assets, 'session'].includes(new URL(url).pathname.slice(1)))
+    const file = new URL(url).pathname.slice(1)
+    assert([...assets, 'session'].includes(file) || /^fonts\/[\w-]+\.woff2$/.test(file), file)
   }
   for (const name of ['kit', 'hit0', 'hit1', 'hit2', 'hit3', 'instrument', 'lead']) {
     const ids = await js(
@@ -107,11 +111,9 @@ try {
   assert(await js('!state.d0_0'))
   await tap('#undo', 0.5, false)
   assert.deepEqual(await js('state'), expected)
-  await js(
-    "$('quick').value=2;$('quick').dispatchEvent(new Event('change'));$('oct').value=48;$('oct').dispatchEvent(new Event('change'))",
-  )
+  await js("$('bars').value=2;$('bars').dispatchEvent(new Event('change'));$('tab-melody').click();$('octDown').click()")
   assert(await js("state.bars===2&&at('c',33).len===12&&at('n48',39).len===12"))
-  await js("$('quick').value=1;$('quick').dispatchEvent(new Event('change'))")
+  await js("$('bars').value=1;$('bars').dispatchEvent(new Event('change'))")
   assert.deepEqual(await js('state'), expected)
   result.touch =
     'play, stop, coarse drum toggle, undo, quick length, octave and straddling durations'

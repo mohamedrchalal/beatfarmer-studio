@@ -6,26 +6,38 @@ import { fileURLToPath } from 'node:url'
 import './public/model.js'
 const { initial, merged, upgrade, restore } = globalThis.patternModel
 const path = (f) => fileURLToPath(new URL(f, import.meta.url))
-const read = (f) => readFileSync(path(f), 'utf8')
+const read = (f) => readFileSync(path(f), f.endsWith('.woff2') ? undefined : 'utf8')
 const hash = (b) => createHash('sha256').update(b).digest('hex')
+const mimes = { js: 'text/javascript', css: 'text/css', woff2: 'font/woff2' }
 function assets() {
   const files = new Map()
   for (const f of [
     'index.html',
+    'tokens.css',
     'ui.css',
     'editor.css',
     'model.js',
+    'arrange.js',
+    'ideas.js',
     'studio.js',
     'synth.js',
     'wavetable.js',
     'wavetable.css',
     'audio.js',
     'editor.js',
+    'song.js',
+    'live.js',
     'app.js',
+    'fonts/barlow-condensed-latin-700-normal.woff2',
+    'fonts/barlow-condensed-latin-800-normal.woff2',
+    'fonts/instrument-sans-latin-400-normal.woff2',
+    'fonts/instrument-sans-latin-600-normal.woff2',
+    'fonts/azeret-mono-latin-600-normal.woff2',
+    'fonts/azeret-mono-latin-700-normal.woff2',
   ])
     files.set(f === 'index.html' ? '/' : '/' + f, read('public/' + f))
   // Reject edits from tabs still running a previous version of the client.
-  const version = hash(JSON.stringify([...files]))
+  const version = hash(JSON.stringify([...files].map(([name, body]) => [name, hash(body)])))
   files.set('/app.js', 'const appVersion=' + JSON.stringify(version) + ';\n' + files.get('/app.js'))
   return { files, version }
 }
@@ -45,7 +57,7 @@ export function launch({ test = false, seed, port = 0 } = {}) {
     const host = '127.0.0.1:' + server.address().port
     const reply = (status, body = '', mime = 'text/plain') => {
       res.writeHead(status, {
-        'Content-Type': mime + '; charset=utf-8',
+        'Content-Type': mime.startsWith('font/') ? mime : mime + '; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
         'Cross-Origin-Resource-Policy': 'same-origin',
@@ -66,7 +78,7 @@ export function launch({ test = false, seed, port = 0 } = {}) {
         return reply(
           200,
           files.get(url),
-          url.endsWith('.js') ? 'text/javascript' : url.endsWith('.css') ? 'text/css' : 'text/html',
+          mimes[url.split('.').at(-1)] || 'text/html',
         )
       }
       const result = (status = 200) =>
@@ -81,7 +93,8 @@ export function launch({ test = false, seed, port = 0 } = {}) {
       let body = ''
       for await (const bytes of req) {
         body += bytes
-        if (body.length > 350000) return reply(413)
+        // Doubling a full 16-bar loop is the largest edit: about 21,000 events with their stamps.
+        if (body.length > 4000000) return reply(413)
       }
       let edit
       try {

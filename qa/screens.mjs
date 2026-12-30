@@ -46,13 +46,15 @@ try {
     )
     assert.deepEqual(b.errors, [])
     await b.shot('pattern-' + width)
+    await b.click('#tab-synth')
     await b.click('#more')
     await b.mouse('mouseMoved',{x:1,y:1},0)
     await wait(150)
     const clip = await b.js(`(()=>{
-      const r=$('synth').getBoundingClientRect()
+      const r=$('panel').getBoundingClientRect()
       // Capturing beyond the viewport removes the scrollbar on desktop.
-      return {x:(innerWidth-r.width)/2,y:r.y+scrollY,width:r.width,height:r.height,scale:1}
+      const x=r.x+(r.x?innerWidth-document.documentElement.clientWidth:0)
+      return {x,y:r.y+scrollY,width:r.width,height:r.height,scale:1}
     })()`)
     const {data} = await b.send('Page.captureScreenshot',{captureBeyondViewport:true,clip})
     writeFileSync('evidence/synth-'+width+'.png',Buffer.from(data,'base64'))

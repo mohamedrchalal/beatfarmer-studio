@@ -3,7 +3,7 @@
 BeatFarmer Studio is a browser sequencer for drums, chords and melody.
 You can build a loop on your own or edit the same pattern in several windows on one computer.
 
-![A one-bar pattern with four drum rows, C, Am and G chords, and five notes on the piano roll](docs/pattern.png)
+![Eight bars in the song strip with bars 5 to 8 picked, above the drum grid, chord lane and piano roll](docs/pattern.png)
 
 ## Run it
 
@@ -17,14 +17,16 @@ Open the local URL printed in the terminal. The server picks a free port each ti
 There are no packages to install or build steps. Press Ctrl+C to stop the server.
 Restart it after editing files under `public/`, then open the new URL.
 
-## Make a loop
+## Make a beat
 
-On narrow screens, drag the numbered ruler above a grid to scroll sideways without editing the pattern.
+1. Click **New beat** for drums, chords and a melody in four bars, or pick one of eight grooves and build the rest yourself. **Undo** takes back the whole beat.
+2. Pick bars in the **Song** strip by clicking or dragging across them. Click one colored clip to pick a single part of a bar.
+3. Click **Duplicate**, then **Vary**. The copy is picked, so only the copy changes. **Repeat to end**, **Copy**, **Paste**, **Clear** and **Delete bars** work on the same bars. **Loop these** plays them alone.
+4. Open **Drums**, **Chords** or **Melody** for ideas. An idea fills the picked bars, or the whole loop when none are picked.
 
-1. Click **Play**. Tap a kick pad or drag across the hi-hat row to paint several hits. Press A, S, D or F to audition a row.
-2. Pick a key and scale. Drag a chord onto the lane, then pull its right edge to hold it longer. Use **7th** to switch from triads to seventh chords.
-3. Draw notes on the piano roll. Drag a note up or down to change pitch. Tap it to remove it. Use Ctrl+Z or Cmd+Z to undo a gesture.
-4. Set the tempo, adjust swing or change the loop length from 1 to 32 bars. Try a different drum kit or mix the four rows independently.
+Click **Record** to play a part live. After a four-count, A, S, D and F play the drums, 1 to 7 play the chords in the key and the bottom row of letters plays the melody. Notes snap to the grid. A whole take is one step to undo.
+
+To edit by hand, tap a step or drag across several. Drag right on the piano roll to draw a longer note, pull a chord's right edge to resize it, or tap a note to remove it. Changing the key moves the melody with it. **Shortcuts** lists every key. On narrow screens, drag the numbered ruler to scroll the grid sideways.
 
 **Shared jam** saves the pattern in `local.sqlite` beside the server. Open the same URL in another window to edit together. Wait for **Connected** before closing. Each window starts and stops playback independently.
 
@@ -48,6 +50,7 @@ The [worklet](public/synth.js) interpolates 33 frames in each of six tables. It 
 
 - [Timing](public/model.js) uses 32 ticks per 4/4 bar. A tick is a 32nd note. Switching between 1/8, 1/16 and 1/32 changes the editing grid without moving existing events. Shortening the loop keeps later bars intact.
 - [Playback](public/audio.js) checks the Web Audio clock every 20 ms and schedules about 90 ms ahead. Swing lengthens the first eighth of each beat and shortens the second.
+- [Bar tools](public/arrange.js) and [ideas](public/ideas.js) are plain functions that return one change to the pattern. The [song strip](public/song.js) picks the bars they work on. [Live play](public/live.js) records to the nearest step.
 - [The editor](public/editor.js) previews a drag and commits one change on release. [The client](public/app.js) keeps separate undo histories for Solo and Shared jam. It skips an undo if a peer has since edited the same fields.
 - [The local server](server.mjs) checks a version stamp for each field in a shared edit. Independent edits can merge. A stale field or overlapping note in the same lane rejects the whole edit. The client retries queued edits while the tab stays open.
 
@@ -59,10 +62,12 @@ Install Chrome or Chromium. If the browser is in a custom location, set `CHROME_
 node qa/run.mjs
 ```
 
-The [runner](qa/run.mjs) runs one suite at a time. It writes screenshots and results to the ignored `evidence/` folder. Browser tests use temporary profiles and in-memory databases. The [playback check](qa/handoff.mjs) measures each lane after the edit preview falls silent. The [DSP tests](qa/dsp.mjs) measure tuning, spectra and envelopes. The [wavetable tests](qa/wavetable.mjs) check controls, shared playback and dense offline rendering.
+The [runner](qa/run.mjs) runs one suite at a time. It writes screenshots and results to the ignored `evidence/` folder. Browser tests use temporary profiles and in-memory databases. The [playback check](qa/handoff.mjs) measures each lane after the edit preview falls silent. The [workflow test](qa/workflow.mjs) builds, extends and records a beat by mouse, keyboard and touch. The [DSP tests](qa/dsp.mjs) measure tuning, spectra and envelopes. The [wavetable tests](qa/wavetable.mjs) check controls, shared playback and dense offline rendering.
 
 See the [wavetable measurements](docs/wavetable-checks.md) for test conditions and results.
 
 ## Credits
+
+The interface uses colors, type and spacing from the Chiaroscuro Telemetry design system. Its fonts are under the [SIL Open Font License](public/fonts/OFL.txt).
 
 BeatFarmer Studio was designed and directed by Mohamed Chalal and built with coding agents (Claude Code and Codex).

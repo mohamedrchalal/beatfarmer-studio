@@ -1,0 +1,249 @@
+/* Chiaroscuro Telemetry, version 5. Generated from tokens.json by build-tokens.mjs. Do not edit. */
+:root, [data-theme="dark"] {
+  --surface-abyss: #07060b;
+  --surface-canvas: #111018;
+  --surface-card: #1a1824;
+  --surface-elevated: #262335;
+  --surface-pressed: #37334c;
+  --surface-scrim: rgba(7, 6, 11, 0.76);
+  --surface-light-band: #ffffff;
+  --primary: #3cffd0;
+  --on-primary: var(--surface-abyss);
+  --secondary: #966cf7;
+  --on-secondary: var(--surface-abyss);
+  --focus-ring: var(--secondary);
+  --text-ink: #ffffff;
+  --text-body: #a39eb8;
+  --text-muted: #8e88a7;
+  --text-disabled: #6e6885;
+  --band-ink: var(--surface-abyss);
+  --band-text-muted: #5e5873;
+  --border-hairline-dark: rgba(255, 255, 255, 0.10);
+  --border-hairline-light: #e5e5e5;
+  --border-card: var(--surface-card);
+  --border-input: var(--text-muted);
+  --signal-alert: #ff7a59;
+  --band-signal-alert: #b8360a;
+  --band-focus-ring: var(--secondary);
+  --band-surface-card: #f5f5f5;
+  --band-surface-elevated: #ebebec;
+  --band-surface-pressed: #e2e2e3;
+  --band-border-card: var(--band-surface-card);
+  --band-secondary: var(--secondary);
+  --band-on-secondary: var(--surface-abyss);
+  --band-kind-mint: #00664f;
+  --band-kind-violet: #5b21b6;
+  --band-kind-blue: #0b4f9e;
+  --band-kind-amber: #7a4b00;
+  --band-kind-pink: #a01567;
+  --band-kind-grey: #4f4a61;
+  --band-voice-1: #d9e6f7;
+  --band-voice-2: #d5eddd;
+  --band-voice-3: #e9dcf5;
+  --band-voice-4: #f3e2cf;
+  --band-voice-5: #e6ebc4;
+  --band-voice-6: #f9d9de;
+  --band-die-lit: #f4f3f9;
+  --band-die-face: #d9d6e6;
+  --band-die-shade: #c1bdd2;
+  --band-die-deep: #a6a1bb;
+  --text-label: #c3c3c4;
+  --kind-mint: var(--primary);
+  --kind-violet: var(--secondary);
+  --kind-blue: #6cb6ff;
+  --kind-amber: #ffd166;
+  --kind-pink: #ff8ad0;
+  --kind-grey: #c9c5d9;
+  --voice-1: #182435;
+  --voice-2: #12281d;
+  --voice-3: #2e1b3c;
+  --voice-4: #2e2115;
+  --voice-5: #1e2511;
+  --voice-6: #3a1a22;
+  --die-lit: #57516f;
+  --die-face: #3d3854;
+  --die-shade: #2a263d;
+  --die-deep: #1d1a2c;
+}
+[data-theme="contrast"] {
+  --secondary: #b9a2fb;
+  --text-body: #c9c5d9;
+  --text-muted: #bdb8d0;
+  --band-text-muted: #433e57;
+  --border-hairline-dark: #8a849f;
+  --border-hairline-light: #8a849f;
+  --border-card: #8a849f;
+  --signal-alert: #ff9e80;
+  --band-signal-alert: #9a3412;
+  --band-focus-ring: #5b21b6;
+  --band-border-card: var(--border-hairline-light);
+  --band-secondary: #5b21b6;
+  --band-on-secondary: var(--surface-light-band);
+  --text-label: #dedde6;
+}
+:root {
+  --space-2: 8px;
+  --space-4: 16px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  --space-32: 128px;
+  --space-1: 4px;
+  --space-3: 12px;
+  --space-6: 24px;
+  --radius-none: 0;
+  --radius-pill: 9999px;
+  --size-cta: 54px;
+  --size-cta-pad: 36px;
+  --size-measure: 65ch;
+  --size-hairline: 1px;
+  --size-badge: 24px;
+  --size-input: 54px;
+  --size-nav: 72px;
+  --size-underline: 2px;
+  --size-icon: 16px;
+  --size-icon-sm: 14px;
+  --size-control: 32px;
+  --size-tap: 44px;
+  --size-row: 44px;
+  --size-die: 44px;
+  --size-die-sm: 30px;
+  --size-nav-compact: 56px;
+  --size-menu: 264px;
+  --size-dialog: 480px;
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 400ms;
+  --duration-hint: 400ms;
+  --duration-hint-out: 150ms;
+  --duration-toast: 8000ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "Azeret Mono", ui-monospace, monospace;
+  --type-display-mega-font-size: 84px;
+  --type-display-mega-line-height: 0.94;
+  --type-display-mega-font-weight: 800;
+  --type-display-mega-letter-spacing: 0.015em;
+  --type-display-xl-font-size: 54px;
+  --type-display-xl-line-height: 1.02;
+  --type-display-xl-font-weight: 700;
+  --type-display-xl-letter-spacing: 0.015em;
+  --type-display-md-font-size: 28px;
+  --type-display-md-line-height: 1.15;
+  --type-display-md-font-weight: 700;
+  --type-display-md-letter-spacing: 0.015em;
+  --type-display-mega-phone-font-size: 48px;
+  --type-display-mega-phone-line-height: 0.96;
+  --type-display-mega-phone-font-weight: 800;
+  --type-display-mega-phone-letter-spacing: 0.015em;
+  --type-display-xl-phone-font-size: 36px;
+  --type-display-xl-phone-line-height: 1.05;
+  --type-display-xl-phone-font-weight: 700;
+  --type-display-xl-phone-letter-spacing: 0.015em;
+  --type-wordmark-font-size: 28px;
+  --type-wordmark-line-height: 1;
+  --type-wordmark-font-weight: 800;
+  --type-wordmark-letter-spacing: 0.015em;
+  --type-body-lg-font-size: 18px;
+  --type-body-lg-line-height: 1.75;
+  --type-body-lg-font-weight: 400;
+  --type-body-md-font-size: 16px;
+  --type-body-md-line-height: 1.7;
+  --type-body-md-font-weight: 400;
+  --type-field-font-size: 18px;
+  --type-field-line-height: 1.4;
+  --type-field-font-weight: 400;
+  --type-body-md-tight-font-size: 16px;
+  --type-body-md-tight-line-height: 1.6;
+  --type-body-md-tight-font-weight: 400;
+  --type-number-display-font-size: 80px;
+  --type-number-display-line-height: 1;
+  --type-number-display-font-weight: 700;
+  --type-eyebrow-index-font-size: 12px;
+  --type-eyebrow-index-line-height: 16px;
+  --type-eyebrow-index-font-weight: 600;
+  --type-eyebrow-index-letter-spacing: 0.2em;
+  --type-cta-button-font-size: 13px;
+  --type-cta-button-line-height: 1;
+  --type-cta-button-font-weight: 700;
+  --type-cta-button-letter-spacing: 1.8px;
+  --type-nav-link-font-size: 12px;
+  --type-nav-link-line-height: 16px;
+  --type-nav-link-font-weight: 600;
+  --type-nav-link-letter-spacing: 0.2em;
+  --type-stamp-font-size: 12px;
+  --type-stamp-line-height: 16px;
+  --type-stamp-font-weight: 600;
+  --type-figure-font-size: 22px;
+  --type-figure-line-height: 26px;
+  --type-figure-font-weight: 700;
+  --type-button-sm-font-size: 12px;
+  --type-button-sm-line-height: 1;
+  --type-button-sm-font-weight: 700;
+  --type-button-sm-letter-spacing: normal;
+  --type-control-font-size: 12px;
+  --type-control-line-height: 1;
+  --type-control-font-weight: 600;
+  --type-order-font-size: 13px;
+  --type-order-line-height: 1;
+  --type-order-font-weight: 700;
+  --type-trail-font-size: 13px;
+  --type-trail-line-height: 20px;
+  --type-trail-font-weight: 600;
+  --type-title-sm-font-size: 20px;
+  --type-title-sm-line-height: 1.2;
+  --type-title-sm-font-weight: 600;
+  --type-body-sm-font-size: 14px;
+  --type-body-sm-line-height: 21px;
+  --type-body-sm-font-weight: 400;
+  --type-label-font-size: 13px;
+  --type-label-line-height: 18px;
+  --type-label-font-weight: 400;
+  --type-chip-font-size: 12px;
+  --type-chip-line-height: 1;
+  --type-chip-font-weight: 600;
+  --type-title-dialog-font-size: 20px;
+  --type-title-dialog-line-height: 1.3;
+  --type-title-dialog-font-weight: 600;
+  --type-body-sm-tight-font-size: 14px;
+  --type-body-sm-tight-line-height: 20px;
+  --type-body-sm-tight-font-weight: 400;
+  --type-body-sm-strong-font-size: 14px;
+  --type-body-sm-strong-line-height: 20px;
+  --type-body-sm-strong-font-weight: 600;
+}
+.ct-type-display-mega { font-family: var(--font-display); font-size: var(--type-display-mega-font-size); line-height: var(--type-display-mega-line-height); font-weight: var(--type-display-mega-font-weight); letter-spacing: var(--type-display-mega-letter-spacing); }
+.ct-type-display-xl { font-family: var(--font-display); font-size: var(--type-display-xl-font-size); line-height: var(--type-display-xl-line-height); font-weight: var(--type-display-xl-font-weight); letter-spacing: var(--type-display-xl-letter-spacing); }
+.ct-type-display-md { font-family: var(--font-display); font-size: var(--type-display-md-font-size); line-height: var(--type-display-md-line-height); font-weight: var(--type-display-md-font-weight); letter-spacing: var(--type-display-md-letter-spacing); }
+.ct-type-display-mega-phone { font-family: var(--font-display); font-size: var(--type-display-mega-phone-font-size); line-height: var(--type-display-mega-phone-line-height); font-weight: var(--type-display-mega-phone-font-weight); letter-spacing: var(--type-display-mega-phone-letter-spacing); }
+.ct-type-display-xl-phone { font-family: var(--font-display); font-size: var(--type-display-xl-phone-font-size); line-height: var(--type-display-xl-phone-line-height); font-weight: var(--type-display-xl-phone-font-weight); letter-spacing: var(--type-display-xl-phone-letter-spacing); }
+.ct-type-wordmark { font-family: var(--font-display); font-size: var(--type-wordmark-font-size); line-height: var(--type-wordmark-line-height); font-weight: var(--type-wordmark-font-weight); letter-spacing: var(--type-wordmark-letter-spacing); }
+.ct-type-body-lg { font-family: var(--font-body); font-size: var(--type-body-lg-font-size); line-height: var(--type-body-lg-line-height); font-weight: var(--type-body-lg-font-weight); }
+.ct-type-body-md { font-family: var(--font-body); font-size: var(--type-body-md-font-size); line-height: var(--type-body-md-line-height); font-weight: var(--type-body-md-font-weight); }
+.ct-type-field { font-family: var(--font-body); font-size: var(--type-field-font-size); line-height: var(--type-field-line-height); font-weight: var(--type-field-font-weight); }
+.ct-type-body-md-tight { font-family: var(--font-body); font-size: var(--type-body-md-tight-font-size); line-height: var(--type-body-md-tight-line-height); font-weight: var(--type-body-md-tight-font-weight); }
+.ct-type-number-display { font-family: var(--font-mono); font-size: var(--type-number-display-font-size); line-height: var(--type-number-display-line-height); font-weight: var(--type-number-display-font-weight); }
+.ct-type-eyebrow-index { font-family: var(--font-mono); font-size: var(--type-eyebrow-index-font-size); line-height: var(--type-eyebrow-index-line-height); font-weight: var(--type-eyebrow-index-font-weight); letter-spacing: var(--type-eyebrow-index-letter-spacing); }
+.ct-type-cta-button { font-family: var(--font-mono); font-size: var(--type-cta-button-font-size); line-height: var(--type-cta-button-line-height); font-weight: var(--type-cta-button-font-weight); letter-spacing: var(--type-cta-button-letter-spacing); }
+.ct-type-nav-link { font-family: var(--font-mono); font-size: var(--type-nav-link-font-size); line-height: var(--type-nav-link-line-height); font-weight: var(--type-nav-link-font-weight); letter-spacing: var(--type-nav-link-letter-spacing); }
+.ct-type-stamp { font-family: var(--font-mono); font-size: var(--type-stamp-font-size); line-height: var(--type-stamp-line-height); font-weight: var(--type-stamp-font-weight); }
+.ct-type-figure { font-family: var(--font-mono); font-size: var(--type-figure-font-size); line-height: var(--type-figure-line-height); font-weight: var(--type-figure-font-weight); }
+.ct-type-button-sm { font-family: var(--font-mono); font-size: var(--type-button-sm-font-size); line-height: var(--type-button-sm-line-height); font-weight: var(--type-button-sm-font-weight); letter-spacing: var(--type-button-sm-letter-spacing); }
+.ct-type-control { font-family: var(--font-mono); font-size: var(--type-control-font-size); line-height: var(--type-control-line-height); font-weight: var(--type-control-font-weight); }
+.ct-type-order { font-family: var(--font-mono); font-size: var(--type-order-font-size); line-height: var(--type-order-line-height); font-weight: var(--type-order-font-weight); }
+.ct-type-trail { font-family: var(--font-mono); font-size: var(--type-trail-font-size); line-height: var(--type-trail-line-height); font-weight: var(--type-trail-font-weight); }
+.ct-type-title-sm { font-family: var(--font-body); font-size: var(--type-title-sm-font-size); line-height: var(--type-title-sm-line-height); font-weight: var(--type-title-sm-font-weight); }
+.ct-type-body-sm { font-family: var(--font-body); font-size: var(--type-body-sm-font-size); line-height: var(--type-body-sm-line-height); font-weight: var(--type-body-sm-font-weight); }
+.ct-type-label { font-family: var(--font-body); font-size: var(--type-label-font-size); line-height: var(--type-label-line-height); font-weight: var(--type-label-font-weight); }
+.ct-type-chip { font-family: var(--font-body); font-size: var(--type-chip-font-size); line-height: var(--type-chip-line-height); font-weight: var(--type-chip-font-weight); }
+.ct-type-title-dialog { font-family: var(--font-body); font-size: var(--type-title-dialog-font-size); line-height: var(--type-title-dialog-line-height); font-weight: var(--type-title-dialog-font-weight); }
+.ct-type-body-sm-tight { font-family: var(--font-body); font-size: var(--type-body-sm-tight-font-size); line-height: var(--type-body-sm-tight-line-height); font-weight: var(--type-body-sm-tight-font-weight); }
+.ct-type-body-sm-strong { font-family: var(--font-body); font-size: var(--type-body-sm-strong-font-size); line-height: var(--type-body-sm-strong-line-height); font-weight: var(--type-body-sm-strong-font-weight); }
+@font-face { font-family: "Barlow Condensed"; src: url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url("fonts/barlow-condensed-latin-800-normal.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Instrument Sans"; src: url("fonts/instrument-sans-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Instrument Sans"; src: url("fonts/instrument-sans-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Azeret Mono"; src: url("fonts/azeret-mono-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Azeret Mono"; src: url("fonts/azeret-mono-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }

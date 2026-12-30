@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-for (const name of ['handoff', 'test', 'timing', 'edge', 'dsp', 'wavetable', 'screens']) {
+for (const name of ['arrange', 'handoff', 'test', 'workflow', 'timing', 'edge', 'dsp', 'wavetable', 'screens']) {
   console.log('Running ' + name)
   const result = spawnSync(process.execPath, ['qa/' + name + '.mjs'], {
     cwd: root,

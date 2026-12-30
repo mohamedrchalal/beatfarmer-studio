@@ -8,7 +8,7 @@ await once(s, 'listening')
 try {
   const a = await browser(s.address().port, 1440, 960)
   await a.js(
-    "const setGrid=n=>{$('grid').value=n;$('grid').dispatchEvent(new Event('change'))};setGrid(32)",
+    "const setGrid=n=>{$('grid').value=n;$('grid').dispatchEvent(new Event('change'))};setGrid(32);for(const k of ['c','n'])Object.defineProperty(newLength,k,{get:quant,set(){}})",
   )
   for (const r of ['d0', 'c', 'n67']) await a.click('[data-row="' + r + '"] [data-t="3"]')
   await a.click('[data-row="d2"] [data-t="0"]')
@@ -59,9 +59,10 @@ try {
   assert(Math.abs(tap.bpm - Math.round(60000 / tap.ms)) <= 1)
   await a.js('setGrid(32);syncView(0)')
   const pos = await a.pos('[data-event="n67_3"]')
+  const x = pos.x + 2 * (await a.js("unit(lineAt('n67').parentElement.parentElement)"))
   await a.mouse('mousePressed', pos)
-  await a.mouse('mouseMoved', { x: pos.x + 104, y: pos.y })
-  await a.mouse('mouseReleased', { x: pos.x + 104, y: pos.y })
+  await a.mouse('mouseMoved', { x, y: pos.y })
+  await a.mouse('mouseReleased', { x, y: pos.y })
   assert(await a.js('state.n67_5===1&&!state.n67_3'))
   await a.key('z', 2)
   assert(await a.js('state.n67_3===1&&!state.n67_5'))

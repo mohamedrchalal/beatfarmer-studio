@@ -1,137 +1,155 @@
-nav a[href="#synth"] { min-width:44px; justify-content:center }
 #synth {
-  grid-template-columns: minmax(0, 1.65fr) minmax(284px, 1fr);
-  grid-template-areas: 'top presets' 'surface macros' 'details details';
+  --part: var(--primary);
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+#synth :is(button, select, input) {
+  min-height: 44px;
+  min-width: 44px;
+}
+.wtTop,
+#routes {
+  display: flex;
   align-items: center;
-  gap: 16px 24px;
-  padding: 18px;
-  scroll-margin-top: 8px;
+  gap: 6px;
 }
-#synth:not(:has(#more[aria-expanded=true])) {
-  grid-template-areas: 'top presets' 'surface macros';
+.wtTop h3 {
+  font-weight: 400;
+  color: var(--text-body);
 }
-#synth [hidden] { display:none }
-#synth button, #synth select, #synth input { min-height:44px; min-width:44px }
-#synth button { padding:0 12px; border-color:#515356; color:var(--ink) }
-#synth button[aria-pressed=true] {
-  border-color:var(--hot);
-  color:var(--hot);
-  background:#39261f;
+#wtHear {
+  margin-left: auto;
 }
-#synth h2 { font-size:20px; margin-right:auto }
-.wtTop, #routes, #patches {
-  display:flex;
-  align-items:center;
-  gap:6px;
+#patches button {
+  flex: 1;
+  padding: 0;
 }
-.wtTop { grid-area:top; gap:12px }
-#wtHear::before { content:''; border:6px solid transparent; border-left:9px solid currentColor; border-right:0 }
-#patches { grid-area:presets }
-#patches button { flex:1; padding:0 4px }
 #waveView {
-  grid-area:surface;
-  position:relative;
-  align-self:stretch;
-  background:#111213;
-  border:1px solid #434548;
-  border-radius:8px;
-  overflow:hidden;
-  min-height:252px;
+  position: relative;
+  height: 236px;
+  overflow: hidden;
+  border-radius: var(--corner);
+  background: var(--surface-abyss);
 }
 #surface {
-  position:absolute;
-  inset:0;
-  height:calc(100% - 34px);
-  width:100%;
-  cursor:ns-resize;
-  touch-action:none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: calc(100% - 34px);
+  cursor: ns-resize;
+  touch-action: none;
 }
-#waveView:focus-within { outline:2px solid var(--hot); outline-offset:2px }
+#surface:focus-visible {
+  outline: none;
+}
+#waveView:has(:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .waveCaption {
-  position:absolute;
-  bottom:10px;
-  left:14px;
-  right:14px;
-  display:flex;
-  justify-content:space-between;
-  color:var(--dim);
-  font-size:14px;
+  position: absolute;
+  inset: auto 12px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--text-body);
 }
-#positionText { color:var(--hot) }
-#macros { grid-area:macros; display:grid; gap:12px }
-#macros select { width:66% }
-#basicSliders { display:grid; gap:8px }
-#synth label { min-width:0; font-size:14px }
-#synth input { flex:0 0 100%; margin:0; touch-action:pan-y }
-#more::after { content:'+'; font:20px monospace }
-#more[aria-expanded=true]::after { content:'−' }
-#details { grid-area:details; border-top:1px solid #434548; padding-top:16px }
-#envelopes,#fineSliders {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:12px 18px;
+#positionText {
+  color: var(--primary);
 }
-#fineSliders { margin-top:20px; grid-template-columns:repeat(4,minmax(0,1fr)) }
-.envelope h3 { margin:0 0 10px; font-size:15px; font-weight:600 }
-.envelope output { display:block; font-size:13px; margin-top:6px }
+#macros,
+#basicSliders,
+#fineSliders {
+  display: grid;
+  gap: 8px;
+}
+.table select {
+  flex: 1;
+}
+#basicSliders label,
+#fineSliders label {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+#synth input {
+  flex: 0 0 100%;
+  touch-action: pan-y;
+}
+#more::after {
+  content: '+';
+  font: 600 16px/1 var(--font-mono);
+}
+#more[aria-expanded='true']::after {
+  content: '−';
+}
+#details,
+#envelopes {
+  display: grid;
+  gap: 16px;
+}
+.envelope h3 {
+  padding-bottom: 8px;
+}
+.envelope output {
+  display: block;
+  padding-top: 8px;
+  color: var(--text-body);
+}
 .curve {
-  position:relative;
-  height:134px;
-  background:#111213;
-  border:1px solid #414345;
-  border-radius:8px;
+  position: relative;
+  height: 134px;
+  border-radius: var(--corner);
+  background: var(--surface-abyss);
 }
-.curve svg { display:block; width:100%; height:100% }
-.curve polygon { fill:#ff845522 }
-.curve polyline { stroke:var(--hot); stroke-width:1.8; fill:none }
+.curve svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.curve polygon {
+  fill: rgba(255, 132, 85, 0.14);
+}
+.curve polyline {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.8;
+}
 #synth .handle {
-  position:absolute;
-  transform:translate(-50%,-50%);
-  width:44px;
-  height:44px;
-  touch-action:none;
-  cursor:ew-resize;
-  background:transparent;
-  border:none;
-  border-radius:0;
-  padding:0;
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: ew-resize;
+  touch-action: none;
 }
-#synth .handle:nth-of-type(2) { cursor:move }
+#synth .handle:nth-of-type(2) {
+  cursor: move;
+}
 .handle::before {
-  content:'';
-  width:12px;
-  height:12px;
-  border:2px solid var(--hot);
-  background:#251912;
-  border-radius:50%;
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: var(--surface-abyss);
 }
-.handle:is(:focus-visible,:active)::before { background:var(--hot) }
-@media(max-width:1000px) {
-  #synth, #synth:not(:has(#more[aria-expanded=true])) {
-    grid-template-columns:minmax(0,1fr);
-    grid-template-areas:'top' 'presets' 'surface' 'macros' 'details';
-    gap:12px;
-    padding:12px;
+.handle:is(:focus-visible, :active)::before {
+  background: var(--primary);
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  #envelopes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  #synth:not(:has(#more[aria-expanded=true])) {
-    grid-template-areas:'top' 'presets' 'surface' 'macros';
+  #basicSliders {
+    grid-template-columns: 1fr 1fr;
   }
-  #envelopes { grid-template-columns:1fr }
-  #fineSliders { grid-template-columns:1fr 1fr; gap:10px 16px }
-  #waveView { min-height:206px }
-}
-@media(max-width:540px) {
-  #synth h2 { font-size:17px }
-  .wtTop,#routes,#patches { gap:4px }
-  #synth button { padding:0 7px; font-size:13px }
-  #patches button { padding:0 3px }
-  #wtHear::before { display:none }
-  #synth label, #synth output { font-size:13px }
-  #fineSliders label { flex-direction:column; align-items:start; gap:4px }
-  #fineSliders input { flex-basis:44px }
-}
-@media(max-width:359px) {
-  #synth h2 { flex-basis:100% }
-  .wtTop { flex-wrap:wrap }
-  #wtHear { margin-left:auto }
+  #fineSliders {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }

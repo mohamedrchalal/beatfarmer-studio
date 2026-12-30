@@ -14,6 +14,7 @@ try {
   assert.equal(snapshot.ready, true)
   await b.shot('handoff')
   await b.click('#solo')
+  await b.click('#tab-melody')
   await b.click('#hear-lead')
   await b.check("ctx?.state==='running'&&studioBuffers.length===4")
   await b.js(`stop()

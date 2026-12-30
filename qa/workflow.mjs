@@ -1,0 +1,290 @@
+import { once } from 'node:events'
+import { writeFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { launch } from '../server.mjs'
+import { browser, close, wait } from './browser.mjs'
+
+const server = launch({ test: true })
+await once(server, 'listening')
+const port = server.address().port
+const report = {}
+const done = (name, detail = true) => {
+  report[name] = detail
+  console.log(name, detail)
+}
+const events = "Object.fromEntries(Object.entries(state).filter(([k,v])=>isEvent(k)&&v))"
+const inBars = (from, to, parts = 'dcn') =>
+  `JSON.stringify(eventsIn({from:${from},to:${to},parts:${JSON.stringify([...parts])}}).sort().map(k=>[k,state[k]]))`
+const picked = 'pick&&[pick.from,pick.to,pick.parts.join("")]'
+const clip = (bar, part) => `#strip [data-bar="${bar}"]` + (part ? `[data-part="${part}"]` : '.barHead')
+
+try {
+  const a = await browser(port, 1440, 900)
+  const b = await browser(port, 375, 812)
+  const is = async (page, expr, expected = true) => assert.deepEqual(await page.js(expr), expected, expr)
+  const settle = async () => {
+    await a.check('!pending.length&&online')
+    await b.check('!pending.length&&online&&rev===' + (await a.js('rev')))
+    assert.deepEqual(await a.js('state'), await b.js('state'))
+  }
+  const tap = async (page, selector) => {
+    const xy = await page.pos(selector)
+    await page.touch('touchStart', xy)
+    await wait(40)
+    await page.touch('touchEnd', xy)
+    await wait(110)
+  }
+  const press = (page, type, code, key = '') => page.send('Input.dispatchKeyEvent', { type, code, key })
+
+  // A whole beat is one step to undo, and one to put back.
+  await is(a, "$('song').classList.contains('empty')")
+  await a.click('#newBeat')
+  await a.check('running&&state.bars===4')
+  await a.click('#play')
+  for (const part of 'dcn') assert(await a.js(`eventsIn({from:0,to:4,parts:['${part}']}).length>0`))
+  const beat = await a.js(events)
+  await a.click('#toastUndo')
+  await is(a, `state.bars===1&&!Object.keys(${events}).length&&state.bpm===120`)
+  await a.click('#redo')
+  await is(a, events, beat)
+  await settle()
+  done('new beat, undo and redo')
+
+  // Pick by click, drag, Shift and keyboard. A second click or Escape lets go.
+  await a.click(clip(1, 'c'))
+  await is(a, picked, [1, 2, 'c'])
+  await is(a, 'tab', 'chords')
+  await a.click(clip(1, 'c'))
+  await is(a, picked, null)
+  const from = await a.pos(clip(0, 'd')),
+    to = await a.pos(clip(2, 'c'))
+  await a.mouse('mousePressed', from)
+  for (const f of [0.3, 0.7, 1])
+    await a.mouse('mouseMoved', { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f })
+  await a.mouse('mouseReleased', to)
+  await is(a, picked, [0, 3, 'dc'])
+  await a.key('Escape')
+  await is(a, picked, null)
+  await a.click(clip(0))
+  await is(a, picked, [0, 1, 'dcn'])
+  await a.click('#extend')
+  await is(a, picked, [0, 2, 'dcn'])
+  await a.js(`$('strip').querySelector('.barHead').focus()`)
+  await a.key('ArrowRight')
+  await a.key('ArrowDown')
+  // A real Enter carries its text, which is what presses a focused button.
+  for (const type of ['keyDown', 'keyUp'])
+    await a.send('Input.dispatchKeyEvent', { type, code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined })
+  await is(a, picked, [1, 2, 'd'])
+  await a.key('ArrowRight', 8)
+  await is(a, picked, [1, 3, 'd'])
+  await a.key('Escape')
+  done('pick bars by click, drag, keyboard and buttons')
+
+  // Duplicate leaves the copy picked, so Vary changes the copy and never the original.
+  const original = await a.js(inBars(0, 4))
+  await a.click('#duplicate')
+  await is(a, picked, [4, 8, 'dcn'])
+  await is(a, 'state.bars', 8)
+  await is(a, inBars(0, 4), original)
+  const before = await a.js(inBars(4, 8))
+  await a.click('#vary')
+  await is(a, inBars(0, 4), original)
+  assert.notEqual(await a.js(inBars(4, 8)), before)
+  await a.key('z', 2)
+  await is(a, inBars(4, 8), before)
+  await settle()
+  done('duplicate, then vary the copy')
+
+  // One part of one bar.
+  await a.click(clip(5, 'd'))
+  const others = await a.js(inBars(0, 8, 'cn'))
+  const drums = await a.js(inBars(0, 5, 'd'))
+  await a.click('#grooves button:nth-child(5)')
+  await a.check('running')
+  // Playback began at the picked bar.
+  assert((await a.js('heardStep?.step ?? 160')) >= 160)
+  await a.click('#play')
+  await is(a, inBars(0, 8, 'cn'), others)
+  await is(a, inBars(0, 5, 'd'), drums)
+  await is(a, "state.bpm", await b.js('state.bpm'))
+  await a.click(clip(6, 'n'))
+  await a.click('#melodies button:nth-child(3)')
+  await a.check('running')
+  await a.click('#play')
+  await is(a, "eventsIn({from:6,to:7,parts:['n']}).every(k=>+k.slice(1,3)<65)&&base===48")
+  done('ideas write only into what is picked')
+
+  // Looping stays inside the picked bars.
+  await a.js("tempo(240);window.seen=new Set();{const m=mark;mark=t=>{if(t>=0)seen.add(Math.floor(t/BAR));m(t)}}")
+  await a.click(clip(2))
+  await a.click('#loopThese')
+  await a.click('#play')
+  await wait(2600)
+  await is(a, '[...seen]', [2])
+  await a.click('#loopThese')
+  await wait(1700)
+  assert((await a.js('[...seen]')).includes(3))
+  // Follow keeps the playhead on screen in a loop wider than the view.
+  await a.check('lastTick>=5*BAR')
+  assert(await a.js('lastTick>=view-1&&lastTick<=view+viewTicks()+1'))
+  await a.click('#play')
+  await a.key('Escape')
+  done('loop the picked bars, and follow the playhead')
+
+  // Bar tools, with an explanation when one cannot be used.
+  await a.click('#repeat')
+  await is(a, "$('notice').textContent", 'Pick the bars to repeat first')
+  await is(a, "$('repeat').getAttribute('aria-disabled')", 'true')
+  await a.click(clip(0, 'd'))
+  await a.click('#repeat')
+  const shape = (bar) => a.js(`JSON.stringify(eventsIn({from:${bar},to:${bar + 1},parts:['d']}).map(k=>laneOf(k)+(timeOf(k)-${bar * 32})).sort())`)
+  for (const bar of [1, 4, 7]) assert.equal(await shape(bar), await shape(0))
+  await a.click('#remove')
+  assert(/by their number/.test(await a.js("$('notice').textContent")))
+  await a.click(clip(7))
+  await a.click('#remove')
+  await is(a, '[state.bars,pick]', [7, null])
+  await a.click(clip(0, 'c'))
+  await a.key('c', 2)
+  await a.click(clip(3, 'c'))
+  await a.key('v', 2)
+  await is(a, `JSON.stringify(eventsIn({from:3,to:4,parts:['c']}).map(k=>[timeOf(k)-96,state[k]]))===JSON.stringify(eventsIn({from:0,to:1,parts:['c']}).map(k=>[timeOf(k),state[k]]))`)
+  await a.key('Escape')
+  await a.click('#clear')
+  await is(a, `Object.keys(${events}).length`, 0)
+  assert(await a.js("$('toast').hidden===false&&!$('toastUndo').hidden"))
+  await a.click('#toastUndo')
+  assert(await a.js(`Object.keys(${events}).length>0`))
+  await settle()
+  done('repeat, delete, copy, paste, clear and take back')
+
+  // Muting is personal: no message is sent, and the other page keeps its sound.
+  const posts = a.posts.length
+  await a.js("unlock().then(()=>1)")
+  await b.js("unlock().then(()=>1)")
+  await a.click('[data-track="c"]')
+  await wait(120)
+  assert.equal(await a.js('Math.round(chordBus.gain.value*100)'), 0)
+  assert.equal(await b.js('Math.round(chordBus.gain.value*100)'), await b.js('state.level'))
+  await a.click('[data-track="c"]')
+  await wait(120)
+  assert.equal(await a.js('Math.round(chordBus.gain.value*100)'), await a.js('state.level'))
+  assert.equal(a.posts.length, posts)
+  done('mute')
+
+  // The key change keeps every note on its scale degree.
+  await a.js("setPick(null);edit({...arrange.clear(state,target()),bars:2,key:0,minor:0});edit({n60_0:4,n64_8:4,n67_16:4,c_0:packedChord(1,32)})")
+  await a.js("$('key').value=2;$('key').dispatchEvent(new Event('change'))")
+  await is(a, 'Object.keys(' + events + ').sort()', ['c_0', 'n62_0', 'n66_8', 'n69_16'])
+  await a.js("$('minor').value=1;$('minor').dispatchEvent(new Event('change'))")
+  await is(a, 'Object.keys(' + events + ').sort()', ['c_0', 'n62_0', 'n65_8', 'n69_16'])
+  done('melody follows a key change')
+
+  // Record two drum hits and a held note after a count-in. The take is one step to undo.
+  await a.js("edit({...arrange.clear(state,target()),bars:1,key:0,minor:0,bpm:120,swing:0,grid:16});inKey=true;base=60;render()")
+  await a.js(`window.strikes=[];{const H=hit;hit=(r,t)=>{strikes.push([r,t]);return H(r,t)}}
+    window.reach=step=>new Promise(r=>{const go=()=>{const p=playPosition();p!==null&&heardStep&&p>=step&&p<step+6?r(p):setTimeout(go,1)};go()})`)
+  const depth = await a.js('stack().length')
+  await a.click('#record')
+  await a.check("/^In [1-4]$/.test($('record').textContent)")
+  await a.js('reach(0)')
+  await press(a, 'keyDown', 'KeyA', 'a')
+  await press(a, 'keyUp', 'KeyA', 'a')
+  await a.js('reach(8)')
+  await press(a, 'keyDown', 'KeyS', 's')
+  await press(a, 'keyUp', 'KeyS', 's')
+  await a.js('reach(16)')
+  await press(a, 'keyDown', 'KeyB', 'b')
+  await wait(460)
+  await press(a, 'keyUp', 'KeyB', 'b')
+  await a.check('Object.keys(' + events + ').length===3')
+  const taken = await a.js(events)
+  const near = (row, tick) => Object.keys(taken).find((k) => k.startsWith(row + '_') && Math.abs(+k.split('_')[1] - tick) <= 2)
+  assert(near('d0', 0) && near('d1', 8) && near('n67', 16), JSON.stringify(taken))
+  const heldFor = taken[near('n67', 16)]
+  assert(heldFor >= 6 && heldFor <= 10, 'Held note is ' + heldFor)
+  // Each strike sounds once when played and once more when the loop comes round.
+  await a.js('reach(4)')
+  const kicks = await a.js('strikes.filter(s=>s[0]===0).map(s=>s[1])')
+  assert.equal(kicks.length, 2, JSON.stringify(kicks))
+  assert(kicks[1] - kicks[0] > 1.6)
+  await a.click('#play')
+  await is(a, '[running,recording]', [false, false])
+  await is(a, 'stack().length', depth + 1)
+  await a.click('#undo')
+  await is(a, 'Object.keys(' + events + ').length', 0)
+  await a.click('#redo')
+  await is(a, events, taken)
+  done('record with a count-in', taken)
+
+  // Live keys play without writing when not recording.
+  await press(a, 'keyDown', 'Digit4', '4')
+  await a.check('choice===4&&held.size===1')
+  await press(a, 'keyUp', 'Digit4', '4')
+  await is(a, events, taken)
+  // A tap places a chord a bar long, and a resize is remembered for the next one.
+  await a.js("edit({bars:2});newLength.c=BAR")
+  await a.click('[data-row="c"] [data-t="0"]')
+  await is(a, 'state.c_0', 4 * 2048 + 32)
+  const width = await a.js("unit(lineAt('c').parentElement.parentElement)*8")
+  const edge = await a.pos('[data-event="c_0"] i')
+  await a.mouse('mousePressed', edge)
+  await a.mouse('mouseMoved', { x: edge.x - width, y: edge.y })
+  await a.mouse('mouseMoved', { x: edge.x - 2 * width, y: edge.y })
+  await a.mouse('mouseReleased', { x: edge.x - 2 * width, y: edge.y })
+  await is(a, 'state.c_0%UNIT', 16)
+  await a.click('[data-row="c"] [data-t="16"]')
+  await is(a, 'state.c_16%UNIT', 16)
+  await settle()
+  done('new events take the length you last used')
+
+  // The grid must not move when the part, its hint or its panel changes.
+  const spot = () => a.js("$('hits').getBoundingClientRect().y+scrollY")
+  await a.js("scrollTo(0,1e6);openTab('drums')")
+  const y = await spot(),
+    scrolled = await a.js('scrollY')
+  for (const t of ['chords', 'melody', 'synth', 'drums']) {
+    await a.js("openTab('" + t + "')")
+    assert.deepEqual([await spot(), await a.js('scrollY')], [y, scrolled], t + ' moved the grid')
+  }
+  done('steady layout')
+
+  // Phone: tap a bar, narrow it to one part, and reach every part without sideways scrolling.
+  await tap(b, '#tab-chords')
+  await tap(b, clip(0))
+  await is(b, picked, [0, 1, 'dcn'])
+  await tap(b, '#only')
+  await is(b, picked, [0, 1, 'c'])
+  await tap(b, '#duplicate')
+  await is(b, picked, [1, 2, 'c'])
+  await tap(b, '#only')
+  await is(b, picked, [1, 2, 'dcn'])
+  await tap(b, clip(1))
+  await is(b, picked, null)
+  for (const t of ['drums', 'chords', 'melody', 'synth']) {
+    await tap(b, '#tab-' + t)
+    assert(await b.js('document.documentElement.scrollWidth<=innerWidth'), t + ' is too wide')
+    const small = await b.js(`[...document.querySelectorAll('button:not(.step,.clip,.mute,[data-pitch]),select,input')]
+      .filter(el=>el.offsetWidth&&!el.closest('#toast'))
+      .map(el=>[el.id||el.className||el.textContent,el.offsetWidth,el.offsetHeight])
+      .filter(([,w,h])=>w<44||h<36)`)
+    assert.deepEqual(small.filter(([id]) => !['barHead', 'bpm', 'bars'].includes(id)), [], t)
+  }
+  // Tap a pad on the phone while recording.
+  await tap(b, '#tab-drums')
+  await b.js("edit(arrange.clear(state,target()))")
+  await tap(b, '#record')
+  await b.check('heardStep')
+  await tap(b, '#pad2')
+  await b.check("eventsIn({from:0,to:state.bars,parts:['d']}).length===1")
+  await tap(b, '#play')
+  await b.check('!running')
+  done('phone')
+
+  for (const page of [a, b]) assert.deepEqual(page.errors, [])
+  writeFileSync('evidence/workflow.json', JSON.stringify(report, null, 2))
+} finally {
+  await close()
+  server.close()
+}

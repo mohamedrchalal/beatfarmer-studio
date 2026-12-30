@@ -1,6 +1,6 @@
 # Wavetable checks
 
-Run `node qa/run.mjs` to repeat the five app suites and two synth suites. All seven passed in sequence on Windows with Node 25 and headless Chrome. Times vary with machine load. Nobody listened to the output. These are signal measurements and browser interactions.
+Run `node qa/run.mjs` to repeat the six app suites, two synth suites and the screenshots. All nine passed in sequence on Windows with Node 25 and headless Chrome. Times vary with machine load. Nobody listened to the output. These are signal measurements and browser interactions.
 
 ## Pattern playback
 
@@ -34,9 +34,9 @@ Each preset played A3 for one second. The power centroid uses a Hann window from
 
 The display samples the same table as the audio thread. The worklet reports the current frame of the latest note. In reduced motion the right marker tracks modulation while the selected curve stays still. The amplitude, position and filter plots each have three draggable handles. The middle one controls both decay and sustain.
 
-The [browser test](../qa/wavetable.mjs) measured 29 synth controls at least 44 by 44 CSS pixels at both 1440 and 375 pixels. Choosing Pad and dragging the table took 507 ms with automated mouse input and 485 ms with emulated touch. The tests also exercised arrow keys and one-step undo. No first-time user or physical phone was tested.
+The [browser test](../qa/wavetable.mjs) measured 29 synth controls at least 44 by 44 CSS pixels at both 1440 and 375 pixels. Choosing Pad and dragging the table took 451 ms with automated mouse input and 495 ms with emulated touch. The tests also exercised arrow keys and one-step undo. No first-time user or physical phone was tested.
 
-A separate reviewer inspected the full pattern and expanded synth captures at both widths. They found the controls legible and flagged that horizontal scrolling was hard to discover on the narrow grids. In a follow-up touch test, each numbered ruler scrolled 110 CSS pixels without changing the pattern or undo history. All nine envelope handles accepted input at all four corners of their 44 by 44 pixel targets.
+On the earlier one-page layout, a separate reviewer inspected the full pattern and expanded synth captures at both widths. They found the controls legible and flagged that horizontal scrolling was hard to discover on the narrow grids. In a follow-up touch test, each numbered ruler scrolled 110 CSS pixels without changing the pattern or undo history. All nine envelope handles accepted input at all four corners of their 44 by 44 pixel targets.
 
 ## Load and transitions
 

@@ -73,10 +73,11 @@ function tune() {
       param.value = value / 100
     } else param.setTargetAtTime(value / 100, now, 0.008)
   }
-  level(drumBus, state.drumLevel, !sources.size)
-  buses.forEach((b, r) => level(b, state['gain' + r], !sources.size))
-  level(leadBus, state.leadLevel, !groups.size && !synthActive)
-  level(chordBus, state.level, !groups.size && !synthActive)
+  const heard = (track, value) => (muted.has(track) ? 0 : value)
+  level(drumBus, heard('d', state.drumLevel), !sources.size)
+  buses.forEach((b, r) => level(b, heard('d' + r, state['gain' + r]), !sources.size))
+  level(leadBus, heard('n', state.leadLevel), !groups.size && !synthActive)
+  level(chordBus, heard('c', state.level), !groups.size && !synthActive)
   sendPatch()
 }
 
@@ -274,11 +275,13 @@ function setupLocal() {
       if (!solo) return
       buffer = decoded
       personal = true
+      $('sampleError').hidden = true
       $('sampleControls').hidden = false
       render()
       audition()
     } catch {
-      $('hint').textContent = 'Choose a short audio note under 15 seconds'
+      $('sampleError').textContent = 'Choose a short audio note under 15 seconds'
+      $('sampleError').hidden = false
     }
   }
 }
@@ -418,7 +421,7 @@ async function sound(fn) {
   }
 }
 function preview(r) {
-  const b = $('controls' + r).querySelector('.drum')
+  const b = $('pad' + r)
   b.classList.add('held')
   clearTimeout(b.release)
   b.release = setTimeout(() => b.classList.remove('held'), 120)
@@ -439,11 +442,15 @@ function hear(p) {
   })
 }
 let interval = 0,
-  shuffle = 0
+  shuffle = 0,
+  startTime = 0,
+  heardStep = null
+const beatTime = () => 60 / state.bpm
 function schedule() {
   const now = ctx.currentTime
   while (nextTime < now + 0.09) {
-    step %= state.bars * BAR
+    const [from, to] = loopBounds()
+    if (step < from || step >= to) step = from
     if (step % 8 === 0) {
       interval = 7.5 / state.bpm
       shuffle = state.swing / 200
@@ -451,7 +458,7 @@ function schedule() {
     const t = nextTime
     for (const [row, item] of playing) {
       if (
-        !step ||
+        step === from ||
         !state[item.key] ||
         step >= item.start + lengthOf(item.key, state[item.key]) ||
         state[row + '_' + step]
@@ -460,33 +467,74 @@ function schedule() {
         playing.delete(row)
       }
     }
+    const length = interval * (step % 8 < 4 ? 1 + shuffle : 1 - shuffle)
     if (t >= now - 0.015) {
-      for (let r = 0; r < 4; r++) if (state['d' + r + '_' + step]) hit(r, t)
+      // A click keeps time while recording, until there are drums to play to.
+      if (recording && step % 8 === 0 && !eventsIn({ from: 0, to: state.bars, parts: ['d'] }).length)
+        click(t, step % BAR === 0)
+      for (let r = 0; r < 4; r++) {
+        const key = 'd' + r + '_' + step
+        if (state[key] && !skipOnce.delete(key)) hit(r, t)
+      }
       for (let p = 47; p <= 84; p++) {
         const row = p === 47 ? 'c' : 'n' + p,
           key = row + '_' + step,
           value = state[key]
-        if (value)
+        if (value && !skipOnce.delete(key))
           playing.set(row, {
             start: step,
             key,
             release: p === 47 ? voice(Math.floor(value / UNIT), t) : voice(null, t, p),
           })
       }
-      events.push({ step, t })
+      events.push({ step, t, length })
     }
-    nextTime += interval * (step % 8 < 4 ? 1 + shuffle : 1 - shuffle)
-    step = (step + 1) % (state.bars * BAR)
+    nextTime += length
+    step++
   }
 }
 function draw() {
   let at
-  while (events.length && events[0].t <= ctx.currentTime) at = events.shift().step
-  if (at !== undefined) mark(at)
+  while (events.length && events[0].t <= ctx.currentTime) at = events.shift()
+  if (at) {
+    heardStep = at
+    mark(at.step)
+  }
+  showCount()
   frame = requestAnimationFrame(draw)
 }
+function click(t, first) {
+  const src = ctx.createOscillator(),
+    env = ctx.createGain()
+  src.frequency.value = first ? 1760 : 1180
+  env.gain.setValueAtTime(0.16, t)
+  env.gain.exponentialRampToValueAtTime(0.0001, t + 0.05)
+  src.connect(env).connect(out)
+  src.start(t)
+  src.stop(t + 0.06)
+  sources.add(src)
+  src.onended = () => sources.delete(src)
+}
+// Where the loop is now, in ticks, as heard through the speakers.
+function playPosition() {
+  if (!running || !ctx) return null
+  const now = ctx.currentTime - (ctx.outputLatency || 0)
+  if (heardStep) return heardStep.step + Math.min(2, (now - heardStep.t) / heardStep.length)
+  return loopStart() + (now - startTime) / (beatTime() / 8)
+}
+// Steps from here on have not been sent to the speakers yet.
+function alreadyScheduled(t) {
+  if (!running || !heardStep) return false
+  const [from, to] = loopBounds(),
+    size = to - from
+  const ahead = (step - heardStep.step + size) % size
+  return (t - heardStep.step + size) % size < ahead || (heardStep.step - t + size) % size < size / 2
+}
+const loopStart = () => (pick ? pick.from * BAR : 0)
 function stop() {
   running = false
+  setRecording(false)
+  heardStep = null
   playbackGeneration++
   clearInterval(clock)
   cancelAnimationFrame(frame)
@@ -506,13 +554,15 @@ function stop() {
   mark(-1)
   render()
 }
-function play() {
+function play(countIn) {
   if (running) return stop()
   playbackGeneration++
+  const counted = countIn === true ? 4 : 0
   sound((t) => {
     running = true
-    step = 0
-    nextTime = t + 0.04
+    step = loopStart()
+    nextTime = startTime = t + 0.04 + counted * beatTime()
+    for (let i = 0; i < counted; i++) click(t + 0.04 + i * beatTime(), !i)
     render()
     schedule()
     clock = setInterval(schedule, 20)
@@ -527,6 +577,8 @@ function boot() {
     initControls()
     initEditor()
     initWavetable()
+    initSong()
+    initLive()
     loaded = true
     document.querySelectorAll('button,input,select').forEach((b) => (b.disabled = false))
     render()

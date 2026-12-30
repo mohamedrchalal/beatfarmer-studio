@@ -60,6 +60,7 @@ async function drag(
   }
   await wait(touch ? 120 : 30)
 }
+const rowHeight = (b) => b.js('lineAt("n64").offsetHeight')
 const settled = (b) => b.check('!pending.length&&online')
 const read = (b) => b.js('state')
 const equal = async (a, b) => {
@@ -71,8 +72,11 @@ const equal = async (a, b) => {
 }
 const stepSize = async (b, r) =>
   b.js('unit(lineAt("' + r + '").parentElement.parentElement)*quant()')
+// These checks measure exact moves, so they show every pitch and start each event at one step.
+const exact = (b) =>
+  b.js("$('inKey').click();for(const k of ['c','n'])Object.defineProperty(newLength,k,{get:quant,set(){}})")
 const go = async (b, id) => {
-  await b.js("document.getElementById('" + id + "').scrollIntoView({block:'start'})")
+  await b.js("openTab('" + id + "');document.getElementById('" + id + "').scrollIntoView({block:'center'})")
   await wait(120)
 }
 const checkUndo = async (b, expr, touch = false) => {
@@ -94,6 +98,7 @@ let a, b
 try {
   a = await browser(port, 1440, 960)
   b = await browser(port, 375, 812, '#melody')
+  for (const c of [a, b]) await exact(c)
   for (const c of [a, b])
     await eq(
       c,
@@ -141,7 +146,7 @@ try {
   const mw = await stepSize(a, 'n64')
   await drag(a, cell('n64', 2), { dx: 2 * mw })
   await eq(a, 'state.n64_2===6')
-  await drag(a, block('n64_2'), { dx: mw, dy: -72 })
+  await drag(a, block('n64_2'), { dx: mw, dy: -2 * (await rowHeight(a)) })
   await eq(a, 'state.n66_4===6&&!state.n64_2')
   await drag(a, block('n66_4') + ' i', { dx: -mw })
   await eq(a, 'state.n66_4===4')
@@ -196,13 +201,14 @@ try {
   await eq(b, '!state.c_33&&state.c_34===5*UNIT+2')
   await drag(b, block('c_34'), { touch: true })
   await checkUndo(b, '!!state.c_34', true)
+  await go(b, 'melody')
   await b.js('syncView(32)')
   const tmw = await stepSize(b, 'n67')
   await drag(b, cell('n67', 33), { touch: true })
   await eq(b, 'state.n67_33===1')
-  await drag(b, block('n67_33'), { touch: true, dx: tmw, dy: 44, cancel: true })
+  await drag(b, block('n67_33'), { touch: true, dx: tmw, dy: await rowHeight(b), cancel: true })
   await eq(b, 'state.n67_33===1')
-  await drag(b, block('n67_33'), { touch: true, dx: tmw, dy: 44 })
+  await drag(b, block('n67_33'), { touch: true, dx: tmw, dy: await rowHeight(b) })
   await eq(b, 'state.n66_34===1&&!state.n67_33')
   await b.js('syncView(33)')
   await drag(b, block('n66_34') + ' i', { touch: true, dx: tmw })
@@ -211,7 +217,7 @@ try {
   await eq(b, 'state.n66_34===1')
   await drag(b, block('n66_34'), { touch: true })
   await checkUndo(b, 'state.n66_34===1', true)
-  await drag(b, '#roll .ruler', { touch: true, dx: -120, fx: 0.36, scroll: false })
+  await drag(b, '#noteRuler .ruler', { touch: true, dx: -120, fx: 0.36, scroll: false })
   await eq(b, 'view>32&&!!state.n66_34')
   await equal(b, a)
   log('touch 1/32 draw, move, resize, cancel, remove, undo, ruler scroll', {
@@ -232,16 +238,21 @@ try {
   await b.send('Page.reload')
   await wait(400)
   await b.check("typeof ready!=='undefined'&&ready&&online")
+  await exact(b)
+  await go(b, 'drums')
   await eq(b, '!ctx&&!running')
   await equal(a, b)
   log('hidden odd ticks, grid round trips, 3 bars, reload')
   const h = await a.js('stack().length')
-  await drag(a, '#drumLevel', { fx: 0.97, dx: -55 })
+  await go(a, 'drums')
+  const across = (b, id, part) => b.js("$('" + id + "').offsetWidth*" + part)
+  await drag(a, '#drumLevel', { fx: 0.95, dx: await across(a, 'drumLevel', -0.5) })
   const masterGain = await a.js('state.drumLevel')
   assert(masterGain < 65 && masterGain > 20)
   await eq(a, 'stack().length', h + 1)
   await checkUndo(a, 'state.drumLevel===100')
-  await drag(b, '#gain2', { touch: true, fx: 0.88, dx: -32 })
+  await go(b, 'drums')
+  await drag(b, '#gain2', { touch: true, fx: 0.88, dx: await across(b, 'gain2', -0.4) })
   const hh = await b.js('state.gain2')
   assert(hh < 90 && hh > 5)
   await equal(b, a)

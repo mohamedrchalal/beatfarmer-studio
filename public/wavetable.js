@@ -116,7 +116,7 @@ function drawTable() {
     backdrop.height=canvas.height=Math.round(h*ratio)
     const c=backdrop.getContext('2d')
     c.scale(ratio,ratio)
-    c.fillStyle='#373b3d'
+    c.fillStyle='#262335'
     for(let i=14;i<w;i+=16)for(let j=10;j<h;j+=16)c.fillRect(i,j,1.3,1.3)
     for(let f=last;f>=0;f--){
       trace(c,f)
@@ -125,7 +125,7 @@ function drawTable() {
       c.stroke()
       c.lineTo(x(f)+w*0.88-32,h)
       c.lineTo(x(f),h)
-      c.fillStyle='#281e19bb'
+      c.fillStyle='#1d1420cc'
       c.fill()
     }
   }
@@ -136,7 +136,7 @@ function drawTable() {
   c.setTransform(ratio,0,0,ratio,0,0)
   trace(c,reduced.matches ? basePosition : active)
   c.lineJoin='round'
-  c.strokeStyle='#1c130f'
+  c.strokeStyle='#07060b'
   c.lineWidth=4.8
   c.stroke()
   c.strokeStyle='#ffad80'
@@ -162,7 +162,7 @@ function initEnvelope(name,title) {
   for (const [stage,label] of Object.entries(titles)) {
     const handle = button(plot.id,title+' '+label,'','handle')
     handle.id=name+stage
-    handle.title=label+' · Left/right for time'+(stage==='D'?', up/down for sustain':'')
+    handle.dataset.name=label
     const k=name+stage, joint=stage==='D'
     handle.onkeydown=e=>waveKeys(e,k,joint?name+'S':k)
     handle.onclick=e=>{if(!e.detail)wavePreview()}
@@ -191,7 +191,7 @@ function drawEnvelope(name,p) {
     const x=22+offset+span*Math.sqrt((p[k]-min)/(max-min))
     b.style.left=x+'px'
     b.style.top=y+'px'
-    b.setAttribute('aria-label',envelopeNames[name]+' '+b.title.split(' ·')[0]+' '+p[k]+' ms'+
+    b.setAttribute('aria-label',envelopeNames[name]+' '+b.dataset.name+' '+p[k]+' ms'+
       (stage==='D'?', '+p[name+'S']+'%':''))
     return x+','+y
   }

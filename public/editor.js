@@ -1,5 +1,5 @@
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
-const pitchName = (p) => keys[p % 12] + (Math.floor(p / 12) - 1)
+const pitchName = (p) => (state.minor ? minorKeys : keys)[p % 12] + (Math.floor(p / 12) - 1)
 const labelFor = (row) =>
   row === 'c' ? 'Chords' : row[0] === 'd' ? drums[+row[1]] : pitchName(+row.slice(1))
 const total = () => BAR * state.bars,
@@ -18,7 +18,14 @@ let base = 60,
   layout = '',
   lastTick = -1
 let view = 0,
-  pan
+  pan,
+  zoom = 2,
+  follow = true,
+  inKey = true,
+  noteRows = []
+// A tap places the length last drawn or resized. It starts with a bar for chords, an eighth for notes.
+const newLength = { c: BAR, n: 4 }
+
 function initEditor() {
   for (let i = 1; i <= 7; i++) {
     const b = button('palette', 'Chord', '', 'degree')
@@ -26,55 +33,65 @@ function initEditor() {
     b.onclick = (e) => {
       if (!e.detail) selectChord(i)
     }
-    b.onpointerdown = startGesture
+    b.onpointerdown = (e) => {
+      if (!recording) return startGesture(e)
+      if (!e.isPrimary || e.button) return
+      b.setPointerCapture(e.pointerId)
+      press('pointer', 'c', i + (seventh ? 7 : 0))
+    }
   }
   $('seven').onclick = () => {
     seventh = !seventh
     selectChord(((choice - 1) % 7) + 1)
   }
-  $('oct').onchange = (e) => {
-    base = +e.target.value
-    renderEditor()
+  $('octDown').onclick = () => shiftNotes(-12)
+  $('octUp').onclick = () => shiftNotes(12)
+  $('inKey').onclick = () => {
+    inKey = !inKey
+    if (inKey) base = Math.min(base, 60)
+    render()
   }
   drums.forEach((name, i) => {
-    const id = 'controls' + i,
-      r = document.createElement('div')
-    r.className = 'track'
-    r.id = 'track' + i
-    r.innerHTML =
-      '<div class="strip" id="' +
-      id +
-      '"><select id="hit' +
-      i +
-      '" aria-label="' +
-      name +
-      ' sound"></select><label><input type="range" id="gain' +
-      i +
-      '" aria-label="' +
-      name +
-      ' level" min="0" max="100"><output></output></label></div>'
-    $('drumRack').append(r)
-    const b = button(id, 'Audition ' + name, svg(icons[i]) + name, 'drum')
-    $(id).prepend(b)
-    b.onclick = () => preview(i)
+    const row = document.createElement('div')
+    row.className = 'padRow'
+    row.id = 'padRow' + i
+    $('pads').append(row)
+    const b = button(row.id, 'Play ' + name, svg(icons[i]) + '<span>' + name + '</span>', 'pad')
+    b.id = 'pad' + i
+    b.onpointerdown = (e) => {
+      if (e.isPrimary && !e.button) strike(i)
+    }
+    b.onclick = (e) => {
+      if (!e.detail) strike(i)
+    }
+    muteButton(row, 'd' + i, name)
+
+    const mix = document.createElement('div')
+    mix.className = 'mixRow'
+    mix.id = 'controls' + i
+    mix.innerHTML =
+      '<select id="hit' + i + '" aria-label="' + name + ' sound"></select>' +
+      '<input type="range" id="gain' + i + '" aria-label="' + name + ' level" min="0" max="100">' +
+      '<output></output>'
+    $('mix').append(mix)
+    const listen = button(mix.id, 'Hear ' + name, '<span>' + name + '</span>', 'hearDrum outline')
+    mix.prepend(listen)
+    listen.onclick = () => preview(i)
     const s = $('hit' + i)
     Object.entries(kits).forEach(([j, n]) => s.add(new Option(typeof n === 'string' ? n : n[i], j)))
     s.onchange = () => {
       edit({ ['hit' + i]: +s.value })
       preview(i)
     }
-    makeView(r.id, i === 0)
   })
-  makeView('lane', true)
-  makeView('roll', true)
-  document.querySelectorAll('input[type=range]').forEach(setupRange)
-  for (const tip of document.querySelectorAll('.tip')) {
-    const nav = document.createElement('select')
-    nav.className = 'jump'
-    nav.setAttribute('aria-label', 'Jump to bar in ' + tip.closest('article').id)
-    nav.onchange = () => syncView(+nav.value * BAR)
-    tip.prepend(nav)
-  }
+  for (const [id, part] of [['drums', 'd'], ['chords', 'c'], ['melody', 'n']])
+    muteButton($(id).querySelector('.head'), part, id)
+  for (const id of ['topRuler', 'hits', 'lane', 'noteRuler', 'roll']) makeView(id)
+  document.querySelectorAll('input[type=range]').forEach((b) => {
+    if (Object.hasOwn(settings, b.id)) setupRange(b)
+  })
+  for (const b of $('zoom').children) b.onclick = () => setZoom(+b.dataset.zoom)
+  $('follow').onclick = () => setFollow(!follow)
   window.addEventListener('pointermove', moveGesture)
   window.addEventListener('pointerup', finishGesture)
   window.addEventListener('pointercancel', cancelGesture)
@@ -92,8 +109,41 @@ function initEditor() {
     cancelGesture()
     syncView(view)
   })
-  if (['#melody', '#chords', '#synth', '#drums'].includes(location.hash))
-    requestAnimationFrame(() => $(location.hash.slice(1)).scrollIntoView())
+}
+const muted = new Set()
+const speaker = 'M3 9h4l5-4v14l-5-4H3z'
+function muteButton(parent, track, name) {
+  const b = document.createElement('button')
+  b.className = 'mute'
+  b.dataset.track = track
+  b.setAttribute('aria-label', 'Mute ' + name.toLowerCase())
+  b.innerHTML = svg(speaker + 'M16 8q4 4 0 8') + svg(speaker + 'M16 9l5 6m0-6l-5 6')
+  // Muting changes what you hear on this page. It is not part of the shared loop.
+  b.onclick = () => {
+    if (!muted.delete(track)) muted.add(track)
+    render()
+  }
+  parent.append(b)
+}
+function setZoom(n) {
+  zoom = n
+  layout = ''
+  render()
+}
+function setFollow(on) {
+  follow = on
+  $('follow').setAttribute('aria-pressed', on)
+  if (on && running) followPlayhead(lastTick)
+}
+function shiftNotes(by) {
+  base = clamp(base + by, 48, inKey ? 60 : 72)
+  render()
+}
+// Move the note window to where new notes were written.
+function showNotes(list) {
+  const span = inKey ? 24 : 12
+  const outside = (b) => list.filter((p) => p < b || p > b + span).length
+  for (const b of inKey ? [60, 48] : [60, 48, 72]) if (outside(b) < outside(base)) base = b
 }
 function selectChord(i) {
   choice = i + (seventh ? 7 : 0)
@@ -106,23 +156,25 @@ function palette() {
       name = chord(code).name
     b.textContent = name
     b.setAttribute('aria-pressed', code === choice)
-    b.setAttribute('aria-label', 'Audition ' + name)
+    b.setAttribute('aria-label', 'Hear and use ' + name)
   }
   $('seven').setAttribute('aria-pressed', seventh)
-  $('hint').textContent =
-    'Drag ' + chord(choice).name + ' to a step or tap a space · Tap a chord to remove'
+  $('brush').value = 'Places ' + chord(choice).name
 }
-function makeView(id, ruler) {
+function makeView(id) {
   const scroll = document.createElement('div'),
     track = document.createElement('div')
   scroll.className = 'scroller'
   scroll.dataset.view = id
   scroll.tabIndex = -1
+  scroll.targetX = 0
   track.className = 'sequence'
   scroll.append(track)
   $(id).append(scroll)
   scroll.addEventListener('scroll', () => {
-    if (Math.abs(scroll.scrollLeft - scroll.targetX) < 1.2) return
+    // Hiding a part resets its scroller. That is not somebody scrolling.
+    if (!scroll.clientWidth || Math.abs(scroll.scrollLeft - scroll.targetX) < 1.2) return
+    if (running) setFollow(false)
     syncView(scroll.scrollLeft / unit(scroll), scroll)
   })
   scroll.addEventListener(
@@ -130,6 +182,7 @@ function makeView(id, ruler) {
     (e) => {
       if (e.shiftKey && !e.deltaX && scroll.scrollWidth > scroll.clientWidth) {
         e.preventDefault()
+        if (running) setFollow(false)
         syncView((scroll.scrollLeft + e.deltaY) / unit(scroll))
       }
     },
@@ -142,17 +195,31 @@ function makeView(id, ruler) {
     if (!e.detail && b) keyEdit({ target: b, key: 'Enter', preventDefault() {} })
   }
   track.oncontextmenu = (e) => e.preventDefault()
-  scrollers.push({ scroll, track, ruler, id })
+  scrollers.push({ scroll, track, id })
 }
 const unit = (s) => s.firstElementChild.getBoundingClientRect().width / total()
+const shownScroller = () => scrollers.find(({ scroll }) => scroll.clientWidth)?.scroll
+// How many ticks fit in the visible part of the timeline.
+const viewTicks = () => {
+  const s = shownScroller()
+  return s ? s.clientWidth / unit(s) : total()
+}
 function syncView(tick, except) {
   view = clamp(tick, 0, total() - 1)
-  for (const menu of document.querySelectorAll('.jump'))
-    menu.value = Math.floor((view + 0.01) / BAR)
   for (const { scroll: s } of scrollers) {
+    if (!s.clientWidth) continue
     if (s !== except) s.scrollLeft = view * unit(s)
     s.targetX = s.scrollLeft
   }
+  markView()
+}
+function followPlayhead(t) {
+  if (!follow || t < 0 || gesture || pan) return
+  const width = viewTicks()
+  if (width >= total() - 0.5) return
+  if (t >= view - 0.5 && t < view + width - 0.5) return
+  const page = Math.max(8, Math.floor((width + 0.5) / 8) * 8)
+  syncView(Math.floor(t / page) * page)
 }
 function ensureVisible(b) {
   const s = b.closest('.scroller'),
@@ -183,57 +250,61 @@ function rowNode(track, row) {
     }
     if (t % 8 === 0) b.classList.add('beat')
     if (t % BAR === 0) b.classList.add('downbeat')
+    if (t % 16 >= 8) b.classList.add('offbeat')
     cells.push(b)
     r.append(b)
   }
   track.append(r)
   rowData.set(row, { r, cells, items: [], sig: '' })
 }
+function rulerNode(track) {
+  const line = document.createElement('div')
+  line.className = 'ruler'
+  for (let t = 0; t < total(); t += 8) {
+    const a = document.createElement('span')
+    const bar = 1 + Math.floor(t / BAR)
+    a.textContent = t % BAR ? bar + '.' + (1 + (t % BAR) / 8) : bar
+    if (!(t % BAR)) a.className = 'strong'
+    place(a, t, 8)
+    line.append(a)
+  }
+  track.append(line)
+}
 function build() {
   cancelGesture()
+  const at = view
   rowData.clear()
-  for (const menu of document.querySelectorAll('.jump')) {
-    menu.hidden = state.bars === 1
-    menu.replaceChildren()
-    for (let i = 0; i < state.bars; i++) menu.add(new Option('Bar ' + (i + 1), i))
-  }
   $('keyboard').replaceChildren()
-  for (const { id, track, ruler } of scrollers) {
+  for (const { id, track } of scrollers) {
     track.replaceChildren()
     track.style.setProperty('--slots', state.grid * state.bars)
-    track.style.setProperty('--bars', state.bars)
-    if (ruler) {
-      const line = document.createElement('div')
-      line.className = 'ruler'
-      line.title = 'Drag to scroll in time'
-      for (let t = 0; t < total(); t += quant()) {
-        const a = document.createElement('span')
-        a.textContent =
-          (t % BAR === 0 ? 1 + Math.floor(t / BAR) + '.' : '') + (1 + (t % BAR) / quant())
-        if (!(t % 8)) a.className = 'strong'
-        line.append(a)
-      }
-      track.append(line)
-    }
-    if (id === 'roll') {
-      for (let p = base + 12; p >= base; p--) {
-        const n = pitchName(p),
-          k = button(
-            'keyboard',
-            'Play ' + n,
-            n,
-            n.includes('♭') || n.includes('♯') ? 'black' : 'white',
-          )
-        k.onclick = () => hear(p)
+    track.style.setProperty('--wide', Math.max(1, state.bars / zoom))
+    const band = document.createElement('i')
+    band.className = 'band'
+    track.append(band)
+    if (['topRuler', 'lane', 'noteRuler'].includes(id)) rulerNode(track)
+    if (id === 'hits') for (let r = 0; r < 4; r++) rowNode(track, 'd' + r)
+    if (id === 'lane') rowNode(track, 'c')
+    if (id === 'roll')
+      for (const p of noteRows) {
+        const n = pitchName(p)
+        const k = button('keyboard', 'Play ' + n, n, /[♭♯]/.test(n) ? 'black' : 'white')
+        k.dataset.pitch = p
+        k.onpointerdown = (e) => {
+          if (!e.isPrimary || e.button) return
+          k.setPointerCapture(e.pointerId)
+          press('pointer', 'n', p)
+        }
+        k.onclick = (e) => {
+          if (!e.detail) hear(p)
+        }
         rowNode(track, 'n' + p)
       }
-    } else rowNode(track, id === 'lane' ? 'c' : 'd' + id.at(-1))
     const needle = document.createElement('i')
     needle.className = 'needle'
     track.append(needle)
   }
-  if (view >= total()) view = 0
-  syncView(view)
+  syncView(at < total() ? at : 0)
   mark(lastTick)
 }
 function mark(t) {
@@ -244,6 +315,8 @@ function mark(t) {
     needle.hidden = t < 0 || t >= total()
     needle.style.left = pct(t)
   }
+  markSong(t)
+  if (running) followPlayhead(t)
 }
 function eventText(row, code) {
   return row === 'c' ? chord(code).name : row[0] === 'n' ? labelFor(row) : ''
@@ -254,34 +327,56 @@ function addBlock(data, item) {
   el.className = 'block'
   el.dataset.event = key
   el.textContent = eventText(row, code)
-  el.title =
-    el.textContent + ' · ' + len + '/32' + (start + len > total() ? ' (continues beyond loop)' : '')
   el.setAttribute('aria-hidden', 'true')
   place(el, start, Math.min(len, total() - start))
   if (start + len <= total()) el.append(document.createElement('i'))
   else el.classList.add('continues')
   data.r.append(el)
 }
+// In-key view hides the other rows, except those already holding a note.
+function chooseRows() {
+  const scale = ideas.scaleOf(state),
+    used = new Set()
+  for (const k in state)
+    if (k[0] === 'n' && isEvent(k) && state[k] && timeOf(k) < total()) used.add(+laneOf(k).slice(1))
+  const top = Math.min(84, base + (inKey ? 24 : 12))
+  noteRows = []
+  for (let p = top; p >= base; p--)
+    if (!inKey || used.has(p) || scale.includes(p % 12)) noteRows.push(p)
+  for (const [id, name, count, limit] of [
+    ['octDown', 'Lower notes', [...used].filter((p) => p < base).length, base <= 48],
+    ['octUp', 'Higher notes', [...used].filter((p) => p > top).length, top >= 84],
+  ]) {
+    const b = $(id)
+    b.disabled = !ready || limit
+    b.classList.toggle('more', count > 0)
+    b.setAttribute('aria-label', name + (count ? ', ' + count + ' in use' : ''))
+  }
+}
 function renderEditor() {
   palette()
-  const shape = [base, state.grid, state.bars].join()
+  chooseRows()
+  const shape = [noteRows, state.grid, state.bars, zoom, state.minor].join()
   document.body.dataset.grid = state.grid
+  document.body.dataset.muted = [...muted].join(' ')
   if (layout !== shape) {
     layout = shape
     build()
   }
+  for (const b of $('zoom').children) b.setAttribute('aria-pressed', +b.dataset.zoom === zoom)
+  for (const b of document.querySelectorAll('.mute'))
+    b.setAttribute('aria-pressed', muted.has(b.dataset.track))
+  $('inKey').setAttribute('aria-checked', inKey)
   const visible = new Map()
   for (const row of rowData.keys()) visible.set(row, [])
   for (const k in state)
     if (isEvent(k) && timeOf(k) < total()) visible.get(laneOf(k))?.push(eventAt(k, state[k]))
   const notes = visible.get('c').sort((a, b) => a.start - b.start)
   const harmony = JSON.stringify([state.key, state.minor, notes])
-  const scale = (state.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]).map(
-    (i) => (i + state.key) % 12,
-  )
-  $('keyboard').dataset.scale =
-    (state.minor ? minorKeys : keys)[state.key] + (state.minor ? 'm' : '')
-  const ruler = $('roll').querySelector('.ruler')
+  const scale = ideas.scaleOf(state)
+  for (const k of $('keyboard').children)
+    k.classList.toggle('home', +k.dataset.pitch % 12 === state.key)
+  const ruler = $('noteRuler').querySelector('.ruler')
   if (ruler.dataset.harmony !== harmony) {
     ruler.dataset.harmony = harmony
     for (const b of ruler.querySelectorAll('b')) b.remove()
@@ -328,10 +423,15 @@ function renderEditor() {
         dot.className = 'subhit'
         dot.dataset.event = n.key
         place(dot, n.start, 1)
-        dot.title = 'Off grid · 1/32'
         data.r.append(dot)
       }
     }
+  }
+  for (const { track, id } of scrollers) {
+    const band = track.querySelector('.band')
+    const part = { hits: 'd', lane: 'c', roll: 'n' }[id]
+    band.hidden = !pick || (part && !pick.parts.includes(part))
+    if (pick) place(band, pick.from * BAR, (pick.to - pick.from) * BAR)
   }
 }
 function lineAt(row) {
@@ -339,6 +439,10 @@ function lineAt(row) {
 }
 function at(row, x) {
   return rowData.get(row).items.find((n) => n.start <= x && n.start + n.len > x)
+}
+// The space from a tick to the next event in its lane, or to the end of the loop.
+function room(row, t) {
+  return Math.min(total(), ...rowData.get(row).items.filter((n) => n.start > t).map((n) => n.start)) - t
 }
 function eventPatch(old, row, x, len, code = 0) {
   if (x < 0 || len < 1 || x + len > MAX || x >= total()) return null
@@ -364,6 +468,7 @@ function cancelGesture() {
 function ghostAt(g, rect, name) {
   g.ghost = document.createElement('div')
   g.ghost.className = 'ghost'
+  g.ghost.dataset.part = g.row[0]
   g.ghost.textContent = name
   g.ghost.style.width = rect.width + 'px'
   g.ghost.style.height = rect.height + 'px'
@@ -480,8 +585,8 @@ function targetFor(g) {
     return { x: clamp(Math.floor((x - a.left) / (q * w)) * q, 0, total() - q) }
   }
   const isChord = row === 'c',
-    first = isChord ? r : lineAt('n' + (base + 12)),
-    last = isChord ? r : lineAt('n' + base)
+    first = isChord ? r : lineAt('n' + noteRows[0]),
+    last = isChord ? r : lineAt('n' + noteRows.at(-1))
   if (y < first.getBoundingClientRect().top - 4 || y > last.getBoundingClientRect().bottom + 4)
     return null
   let dest = row,
@@ -495,19 +600,17 @@ function targetFor(g) {
     if (replace) {
       if (replace.start !== t) return null
       len = replace.len
-    }
-  } else if (!old || g.resize) {
+    } else len = Math.min(newLength.c, room(row, t))
+  } else if (!old && !g.moved) len = Math.min(newLength[row[0]], room(row, t))
+  else if (!old || g.resize) {
     if (old && old.start + old.len > total()) return null
     len = clamp(len + shift, Math.min(len, q), total() - t)
   } else {
     t = clamp(t + shift, 0, Math.max(0, total() - len))
     if (!isChord) {
-      const pitch = clamp(
-        +row.slice(1) - Math.round((y - g.oy + g.sourceY - a.top) / a.height),
-        base,
-        base + 12,
-      )
-      dest = 'n' + pitch
+      const down = Math.round((y - g.oy + g.sourceY - a.top) / a.height)
+      const index = noteRows.indexOf(+row.slice(1)) + down
+      dest = 'n' + noteRows[clamp(index, 0, noteRows.length - 1)]
     }
   }
   const patch = eventPatch(replace, dest, t, len, g.code)
@@ -564,6 +667,7 @@ function autoScroll(g) {
 function moveGesture(e) {
   if (pan && pan.id === e.pointerId) {
     const s = pan.s
+    if (running && Math.abs(pan.x - e.clientX) > 4) setFollow(false)
     syncView(clamp(pan.left + pan.x - e.clientX, 0, s.scrollWidth - s.clientWidth) / unit(s))
     return
   }
@@ -598,7 +702,9 @@ function finishGesture(e) {
     if (g.old) return remove(g.old)
   }
   if (!dest.patch) return notice('Occupied · Choose a free step')
-  if (edit(dest.patch) && g.old && !running) {
+  const done = edit(dest.patch)
+  if (done && g.moved && !g.button && (g.resize || !g.old)) newLength[g.row[0]] = dest.len
+  if (done && g.old && !running) {
     if (dest.row === 'c')
       sound((t) => {
         listen?.(t)
@@ -619,7 +725,7 @@ function focusStep(row, t) {
 }
 function keyEdit(e) {
   const b = e.target.closest('.step')
-  if (!b || !ready || gesture) return
+  if (!b || !ready || gesture || e.ctrlKey || e.metaKey) return
   const row = b.parentElement.dataset.row,
     x = +b.dataset.t,
     old = at(row, x),
@@ -635,8 +741,11 @@ function keyEdit(e) {
     if (drum) {
       edit({ [row + '_' + x]: 1 })
       if (!running) preview(+row[1])
-    } else if (edit(eventPatch(null, row, x, q, choice)) && !running)
-      row === 'c' ? audition() : hear(+row.slice(1))
+    } else {
+      const len = Math.min(newLength[row[0]], room(row, x))
+      if (edit(eventPatch(null, row, x, len, choice)) && !running)
+        row === 'c' ? audition() : hear(+row.slice(1))
+    }
     return
   }
   if (!(dx || vertical) && !['Home', 'End'].includes(e.key)) return
@@ -646,10 +755,11 @@ function keyEdit(e) {
       ? row
       : drum
         ? 'd' + clamp(+row[1] - vertical, 0, 3)
-        : 'n' + clamp(+row.slice(1) + vertical, base, base + 12)
+        : 'n' + noteRows[clamp(noteRows.indexOf(+row.slice(1)) - vertical, 0, noteRows.length - 1)]
   if (e.shiftKey && old && dx && !drum) {
     const len = clamp(old.len + dx, Math.min(old.len, q), total() - old.start)
-    if (old.start + old.len <= total()) edit(eventPatch(old, row, old.start, len, old.code))
+    if (old.start + old.len <= total() && edit(eventPatch(old, row, old.start, len, old.code)))
+      newLength[row[0]] = len
     focusStep(row, old.start)
     return
   }
