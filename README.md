@@ -2,6 +2,7 @@
 
 BeatFarmer Studio is a browser sequencer for drums, chords and melody.
 You can build a loop on your own or edit the same pattern in several windows on one computer.
+The first [BeatFarmer](https://github.com/mohamedrchalal/BeatFarmer), from April 2016, was an eight-step drum grid with live sync.
 
 ![Eight bars in the song strip with bars 5 to 8 picked, above the drum grid, chord lane and piano roll](docs/pattern.png)
 
@@ -36,7 +37,7 @@ To edit by hand, tap a step or drag across several. Drag right on the piano roll
 
 ## Sounds
 
-All built-in sounds are synthesized. This copy omits the Splice samples, their menu choices and the packed sound bank. The [Studio drum generator](public/studio.js) builds four stereo sounds from equations and seeded noise. The [audio engine](public/audio.js) supplies the other three kits and routes nine instrument choices to Chords and Melody.
+All built-in sounds are synthesized, so there are no sample files. The [Studio drum generator](public/studio.js) builds four stereo sounds from equations and seeded noise. The [audio engine](public/audio.js) supplies the other three kits and routes nine instrument choices to Chords and Melody.
 
 ## Wavetable
 

@@ -1,6 +1,6 @@
 # Wavetable checks
 
-Run `node qa/run.mjs` to repeat the seven app suites, two synth suites and the screenshots. All ten passed in sequence on Windows with Node 25 and headless Chrome. Times vary with machine load. Nobody listened to the output. These are signal measurements and browser interactions.
+Run `node qa/run.mjs` to repeat the seven app suites, two synth suites and the screenshots. All ten passed in sequence on Windows with Node 25 and headless Chrome. Times vary with machine load. These are signal measurements and browser interactions, not listening tests.
 
 ## Pattern playback
 
