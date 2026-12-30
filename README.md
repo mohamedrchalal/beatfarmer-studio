@@ -49,6 +49,16 @@ Under **More controls**, drag a circle sideways to change a stage's time. Move t
 
 The [worklet](public/synth.js) interpolates 33 frames in each of six tables. It limits harmonics by octave. Every note has its own envelopes, LFO, stereo unison and resonant filter. The [display](public/wavetable.js) reads the same data. The left marker shows the starting position. The right marker tracks the most recent sounding note, even with reduced motion.
 
+## Host it
+
+The same client runs on a Cloudflare Worker with a D1 database. Every visitor gets a jam of their own, and **Copy link** lets others join it. The site forgets a jam nobody has changed for 90 days.
+
+```sh
+node host/preview.mjs
+```
+
+This [builds](host/build.mjs) `dist/server/index.js` and runs it here, with SQLite in place of D1. To publish it, bind a D1 database as `DB`, apply the [migration](host/migrations/0002_jams.sql) and deploy that file. The [Worker](host/worker.mjs) and the local server share the same [edit rules](session.mjs).
+
 ## How it works
 
 - [Timing](public/model.js) uses 32 ticks per 4/4 bar. A tick is a 32nd note. Switching between 1/8, 1/16 and 1/32 changes the editing grid without moving existing events. Shortening the loop keeps later bars intact.
@@ -66,7 +76,7 @@ Install Chrome or Chromium. If the browser is in a custom location, set `CHROME_
 node qa/run.mjs
 ```
 
-The [runner](qa/run.mjs) runs one suite at a time. It writes screenshots and results to the ignored `evidence/` folder. Browser tests use temporary profiles and in-memory databases. The [playback check](qa/handoff.mjs) measures each lane after the edit preview falls silent. The [workflow test](qa/workflow.mjs) builds, extends and records a beat by mouse, keyboard and touch. The [lesson test](qa/lessons.mjs) takes every lesson at sizes down to 320 pixels wide. The [DSP tests](qa/dsp.mjs) measure tuning, spectra and envelopes. The [wavetable tests](qa/wavetable.mjs) check controls, shared playback and dense offline rendering.
+The [runner](qa/run.mjs) runs one suite at a time. It writes screenshots and results to the ignored `evidence/` folder. Browser tests use temporary profiles and in-memory databases. The [playback check](qa/handoff.mjs) measures each lane after the edit preview falls silent. The [workflow test](qa/workflow.mjs) builds, extends and records a beat by mouse, keyboard and touch. The [lesson test](qa/lessons.mjs) takes every lesson at sizes down to 320 pixels wide. The [DSP tests](qa/dsp.mjs) measure tuning, spectra and envelopes. The [host test](qa/host.mjs) checks separate jams, shared links and simultaneous edits. The [wavetable tests](qa/wavetable.mjs) check controls, shared playback and dense offline rendering.
 
 See the [wavetable measurements](docs/wavetable-checks.md) for test conditions and results.
 

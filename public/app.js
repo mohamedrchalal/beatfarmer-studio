@@ -71,6 +71,32 @@ let busy = false,
   timer,
   message,
   slider
+// On the public site every visitor gets a jam of their own, and its link lets others in.
+const jam = hosted ? openJam() : ''
+function openJam() {
+  const good = (id) => /^[a-z0-9]{16}$/.test(id || '')
+  let id = new URLSearchParams(location.search).get('jam')
+  if (!good(id)) {
+    try {
+      id = localStorage.getItem('beatfarmer.jam')
+    } catch {}
+    if (!good(id)) id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => (n % 36).toString(36)).join('')
+    try {
+      localStorage.setItem('beatfarmer.jam', id)
+    } catch {}
+    history.replaceState(null, '', '/?jam=' + id + location.hash)
+  }
+  return id
+}
+let active = 0
+// Ask often while the jam is moving and less once it is quiet.
+function pause() {
+  if (!online) return 900
+  if (pending.length) return 8
+  if (!hosted) return document.hidden ? 1400 : 320
+  const quiet = performance.now() - active
+  return document.hidden || quiet > 600000 ? 5000 : quiet > 60000 ? 1500 : 500
+}
 const stack = () => histories[+solo],
   future = () => futures[+solo]
 const stamp = (k) => (solo ? localStamps : stamps)[k] || ''
@@ -185,7 +211,7 @@ async function sync() {
   busy = true
   const op = pending[0]
   try {
-    const r = await fetch('/session', {
+    const r = await fetch(hosted ? '/session?jam=' + jam + '&rev=' + rev : '/session', {
       signal: AbortSignal.timeout(3500),
       cache: 'no-store',
       ...(op
@@ -207,6 +233,7 @@ async function sync() {
     if (op) pending.shift()
     online = true
     if (op || data.rev !== rev || !ready) {
+      active = performance.now()
       let next = data.state
       stamps = data.stamps
       rev = data.rev
@@ -230,7 +257,10 @@ async function sync() {
   busy = false
   status()
   if (!solo || pending.length)
-    timer = setTimeout(sync, !online ? 900 : pending.length ? 8 : document.hidden ? 1400 : 320)
+    timer = setTimeout(sync, pause())
+}
+function showPrivacy() {
+  $('privacy').textContent = solo ? 'Solo resets on reload' : hosted ? 'Anyone with the link can edit' : 'Shared on this PC'
 }
 function mode(next) {
   if (next === solo) return
@@ -242,7 +272,7 @@ function mode(next) {
   solo = next
   ready = solo || rev >= 0
   state = solo ? local : shared
-  $('privacy').textContent = solo ? 'Solo resets on reload' : 'Shared on this PC'
+  showPrivacy()
   $('share').disabled = solo
   render()
   status()
@@ -340,6 +370,7 @@ function tempo(n) {
 }
 function initControls() {
   drawIcons()
+  showPrivacy()
   $('up').onclick = () => tempo(state.bpm + 1)
   $('down').onclick = () => tempo(state.bpm - 1)
   $('bpm').onchange = (e) => tempo(+e.target.value)
@@ -399,7 +430,7 @@ function initControls() {
   $('share').onclick = async () => {
     try {
       await navigator.clipboard.writeText(location.href)
-      notice('Local link copied')
+      notice(hosted ? 'Link copied · Anyone with it can play along' : 'Local link copied')
     } catch {
       notice('Could not copy · Use the address bar')
     }

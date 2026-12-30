@@ -4,12 +4,13 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import './public/model.js'
+import { applyEdit, wellFormed } from './session.mjs'
 const { initial, merged, upgrade, restore } = globalThis.patternModel
 const path = (f) => fileURLToPath(new URL(f, import.meta.url))
 const read = (f) => readFileSync(path(f), f.endsWith('.woff2') ? undefined : 'utf8')
 const hash = (b) => createHash('sha256').update(b).digest('hex')
-const mimes = { js: 'text/javascript', css: 'text/css', woff2: 'font/woff2' }
-function assets() {
+export const mimes = { js: 'text/javascript', css: 'text/css', woff2: 'font/woff2' }
+export function assets(hosted = false) {
   const files = new Map()
   for (const f of [
     'index.html',
@@ -41,7 +42,7 @@ function assets() {
     files.set(f === 'index.html' ? '/' : '/' + f, read('public/' + f))
   // Reject edits from tabs still running a previous version of the client.
   const version = hash(JSON.stringify([...files].map(([name, body]) => [name, hash(body)])))
-  files.set('/app.js', 'const appVersion=' + JSON.stringify(version) + ';\n' + files.get('/app.js'))
+  files.set('/app.js', 'const appVersion=' + JSON.stringify(version) + ',hosted=' + hosted + ';\n' + files.get('/app.js'))
   return { files, version }
 }
 export function launch({ test = false, seed, port = 0 } = {}) {
@@ -105,28 +106,14 @@ export function launch({ test = false, seed, port = 0 } = {}) {
       } catch {
         return reply(400)
       }
-      const { id, patch, expect, appVersion } = edit || {}
-      if (
-        !patch ||
-        !expect ||
-        !Object.keys(patch).length ||
-        typeof id !== 'string' ||
-        !/^[0-9a-f-]{36}$/.test(id)
-      )
-        return reply(400)
-      if (version !== appVersion) return result(409)
-      if (recent.has(id)) return result()
-      // All keys of one gesture change together. Tombstones protect deleted and re-created events.
-      if (Object.keys(patch).some((k) => (snapshot.stamps[k] || '') !== expect[k]))
-        return result(409)
-      const state = merged(snapshot.state, patch)
-      if (!state) return result(409)
-      const stamps = { ...snapshot.stamps }
-      for (const k in patch) stamps[k] = id
-      const next = { state, stamps, rev: snapshot.rev + 1 }
+      if (!wellFormed(edit || undefined)) return reply(400)
+      if (version !== edit.appVersion) return result(409)
+      if (recent.has(edit.id)) return result()
+      const next = applyEdit(snapshot, edit, merged)
+      if (!next) return result(409)
       save.run(JSON.stringify(next))
       snapshot = next
-      recent.add(id)
+      recent.add(edit.id)
       if (recent.size > 1000) recent.delete(recent.values().next().value)
       result()
     } catch {
