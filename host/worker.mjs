@@ -11,7 +11,7 @@ const headers = {
 const reply = (status, body = null, type = 'text/plain', cache = 'no-store') =>
   new Response(body, {
     status,
-    headers: { ...headers, 'Cache-Control': cache, 'Content-Type': type.startsWith('font/') ? type : type + '; charset=utf-8' },
+    headers: { ...headers, 'Cache-Control': cache, 'Content-Type': /^(font|image)/.test(type) ? type : type + '; charset=utf-8' },
   })
 const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
 async function text(req, limit) {
@@ -92,7 +92,7 @@ export default {
     if (req.method !== 'GET' && req.method !== 'HEAD') return reply(405)
     if (!Object.hasOwn(files, url.pathname)) return reply(404)
     const [type, body] = files[url.pathname],
-      font = type.startsWith('font/')
-    return reply(200, req.method === 'HEAD' ? null : font ? bytes(body) : body, type, font ? 'public, max-age=31536000' : 'no-cache')
+      binary = /^(font|image)/.test(type)
+    return reply(200, req.method === 'HEAD' ? null : binary ? bytes(body) : body, type, type.startsWith('font/') ? 'public, max-age=31536000' : 'no-cache')
   },
 }

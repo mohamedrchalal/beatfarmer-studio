@@ -197,7 +197,57 @@ try {
   await c.click('#toastKeep')
   console.log('a change that lost can be kept or put back')
 
+  // An edit that loses in a jam the player has left is said out loud. The same change is no loss.
+  for (const [theirs, text, shown] of [
+    [116, 'Someone else changed the jam you left first · Your last edit there was not saved', true],
+    [77, 'Saved · This jam has its own link', true],
+  ]) {
+    await visit(c, link)
+    await offline(c)
+    await wait(700)
+    await c.js('edit({bpm:77})')
+    await a.js('edit({bpm:' + theirs + '})')
+    await saved(a)
+    await c.js('mode(true);edit({d3_4:1})')
+    await c.click('#share')
+    await back(c)
+    await saved(c)
+    await is(c, "[$('notice').textContent,!$('toast').hidden,state.bpm,state.d3_4]", [text, shown, 120, 1])
+    await is(a, 'state.bpm', theirs)
+    if (theirs === 116) await c.shot('lost-elsewhere')
+  }
+  console.log('a change lost in another jam is not lost silently')
+
+  // The site is updated while a beat is open. What was not sent yet is there after the reload.
+  const update = (page) =>
+    page.js(`(()=>{const real=fetch;fetch=async(...x)=>{const r=await real(...x),d=await r.json();
+      return {ok:false,status:409,json:async()=>({...d,version:'next'})}}})()`)
+  await visit(c, link)
+  await offline(c)
+  await wait(700)
+  await c.js('edit({bpm:88});edit({swing:12})')
+  await c.js('fetch=realFetch')
+  await update(c)
+  await c.check("!$('toastReload').hidden&&!$('toast').hidden")
+  await is(c, "[$('notice').textContent,$('status').textContent,$('play').disabled,pending.length]", ['BeatFarmer has been updated', 'Updated', true, 0])
+  await c.shot('updated')
+  // Solo goes on without the server, and its beat can still be kept.
+  await c.click('#solo')
+  await is(c, "[ready,$('toast').hidden]", [true, true])
+  await c.js('edit({d2_6:1,bpm:99})')
+  await c.click('#share')
+  await is(c, "[ready,$('toastReload').hidden,pending.length]", [false, false, 0])
+  await c.js('window.stale=true')
+  await c.click('#toastReload')
+  await c.check("!window.stale&&typeof ready!=='undefined'&&ready&&!pending.length&&$('status').textContent==='Connected'")
+  await is(c, "[state.d2_6,state.bpm,guest,mine,sessionStorage.getItem('beatfarmer.unsent')]", [1, 99, false, true, null])
+  await c.reload()
+  await is(c, '[state.d2_6,state.bpm]', [1, 99])
+  await a.check('state.bpm===88&&state.swing===12')
+  console.log('an update keeps what was not sent')
+
   // Undo is not offered once another player has changed the same thing.
+  await visit(c, link)
   await c.click('#duplicate')
   await saved(c)
   await is(c, "$('toastUndo').hidden||$('toast').hidden", false)

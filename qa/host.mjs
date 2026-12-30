@@ -49,6 +49,12 @@ try {
   ])
     assert.equal((await post(jam(4), ...args)).status, status, JSON.stringify(args).slice(0, 80))
   for (const bad of ['', 'short', 'A'.repeat(16), "a' OR '1'='1aaaa"]) assert.equal((await fetch(root + '/session?jam=' + encodeURIComponent(bad))).status, 400)
+  // A shared link has a picture, at a full address.
+  assert.match(await (await fetch(root + '/?jam=' + jam(1))).text(), /og:image" content="https:\/\/[^"]+\/preview\.jpg"/)
+  for (const [path, type, start] of [['/preview.jpg', 'image/jpeg', 'ffd8'], ['/icon.png', 'image/png', '8950']]) {
+    const r = await fetch(root + path)
+    assert.deepEqual([r.status, r.headers.get('content-type'), Buffer.from(await r.arrayBuffer()).toString('hex', 0, 2)], [200, type, start])
+  }
   for (const path of ['/server.mjs', '/constructor', '/local.sqlite', '/jam']) assert.equal((await fetch(root + path)).status, 404)
   assert.equal(db.prepare('SELECT count(*) n FROM jams WHERE id = ?').get(jam(4)).n, 0)
   // A jam nobody has changed for 90 days goes when a new one starts. A recent one stays.

@@ -57,7 +57,7 @@ The same client runs on a Cloudflare Worker with a D1 database. Every visitor ge
 node host/preview.mjs
 ```
 
-This [builds](host/build.mjs) `dist/server/index.js` and runs it here, with SQLite in place of D1. To publish it, bind a D1 database as `DB`, apply the [migration](host/migrations/0002_jams.sql) and deploy that file. The [Worker](host/worker.mjs) and the local server share the same [edit rules](session.mjs).
+This [builds](host/build.mjs) `dist/server/index.js` and runs it here, with SQLite in place of D1. To publish it, bind a D1 database as `DB`, apply the [migration](host/migrations/0002_jams.sql) and deploy that file. Put your own address in `site` at the top of the [build](host/build.mjs), so shared links show the [preview picture](public/preview.jpg). The [Worker](host/worker.mjs) and the local server share the same [edit rules](session.mjs).
 
 ## How it works
 
@@ -65,7 +65,7 @@ This [builds](host/build.mjs) `dist/server/index.js` and runs it here, with SQLi
 - [Playback](public/audio.js) checks the Web Audio clock every 20 ms and schedules about 90 ms ahead. Swing lengthens the first eighth of each beat and shortens the second.
 - [Bar tools](public/arrange.js) and [ideas](public/ideas.js) are plain functions that return one change to the pattern. The [song strip](public/song.js) picks the bars they work on. [Live play](public/live.js) records to the nearest step.
 - [Lessons](public/lessons.js) point at the real controls and move on when you use them. Progress stays in the browser's local storage. A suggestion waits for 12 changes, two minutes and a pause in the work.
-- [The editor](public/editor.js) previews a drag and commits one change on release. [The client](public/app.js) keeps separate undo histories for Solo and Shared jam. It skips an undo if a peer has since edited the same fields. If a peer's change to the same thing arrives first, you can keep theirs or use yours.
+- [The editor](public/editor.js) previews a drag and commits one change on release. [The client](public/app.js) keeps separate undo histories for Solo and Shared jam. It skips an undo if a peer has since edited the same fields. If a peer's change to the same thing arrives first, you can keep theirs or use yours. If a new version is published while a jam is open, unsent edits wait in the tab until it reloads.
 - [The local server](server.mjs) checks a version stamp for each field in a shared edit. Independent edits can merge. A stale field or overlapping note in the same lane rejects the whole edit. The client retries queued edits while the tab stays open, also after you have moved on to a new jam.
 
 ## Test it

@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url'
 import { assets, mimes } from '../server.mjs'
 
 const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url))
+// Link previews need the full address of the picture.
+const site = 'https://beatfarmer.mohamedrchalal.com'
 const { files, version } = assets(true)
+files.set('/', files.get('/').replace('content="/preview.jpg"', 'content="' + site + '/preview.jpg"'))
 const packed = Object.fromEntries(
   [...files].map(([name, body]) => {
     const type = mimes[name.split('.').at(-1)] || 'text/html'

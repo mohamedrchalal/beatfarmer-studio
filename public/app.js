@@ -59,7 +59,7 @@ function button(parent, name, html, cls) {
 let taps = []
 const histories = [[], []],
   futures = [[], []],
-  pending = []
+  pending = unsent()
 let solo = false,
   ready = false,
   local = { ...initial },
@@ -79,7 +79,8 @@ let busy = false,
   hint = '',
   rejected = null,
   // What to say about a new jam once the server has it.
-  promised = ''
+  promised = '',
+  outdated = false
 // On the public site every visitor gets a jam of their own, and its link lets others in.
 // Somebody else's beat is a guest's to play, also while it is empty. The first change asks whose beat it is for.
 let guest = false,
@@ -196,11 +197,11 @@ function notice(text, undoable = false) {
   hint = ''
   offered = undoable ? stack().at(-1) : null
   tell(text, undoable ? ['toastUndo'] : [])
-  message = setTimeout(quiet, undoable ? 8000 : 2900)
+  message = setTimeout(quiet, undoable ? 8000 : Math.max(2900, text.length * 70))
 }
 function tell(text, actions) {
   if ($('notice').textContent !== text) $('notice').textContent = text
-  for (const id of ['toastUndo', 'toastKeep', 'toastMine']) $(id).hidden = !actions.includes(id)
+  for (const id of ['toastUndo', 'toastKeep', 'toastMine', 'toastReload']) $(id).hidden = !actions.includes(id)
   $('toast').hidden = false
 }
 function quiet() {
@@ -211,7 +212,8 @@ function quiet() {
     hint = ''
     describe()
   }
-  showRejected()
+  if (outdated && !solo) tell('BeatFarmer has been updated', ['toastReload'])
+  else showRejected()
 }
 // Another player got there first. Say what they chose until this player has picked one of the two.
 function showRejected() {
@@ -246,9 +248,11 @@ function status() {
   $('status').textContent = solo
     ? 'Resets on reload'
     : !ready
-      ? failed
-        ? 'Retrying…'
-        : 'Loading beat'
+      ? outdated
+        ? 'Updated'
+        : failed
+          ? 'Retrying…'
+          : 'Loading beat'
       : !online
         ? pending.length
           ? 'Edits queued'
@@ -352,6 +356,7 @@ function redo() {
   render()
 }
 async function sync() {
+  if (outdated) return replaced()
   if (busy || (solo && !pending.length)) return
   clearTimeout(timer)
   busy = true
@@ -372,16 +377,17 @@ async function sync() {
     if (!r.ok && r.status !== 409) throw Error()
     const data = await r.json()
     if (data.version !== appVersion) {
-      ready = false
-      stop()
-      $('status').textContent = 'App changed · Reload'
-      return
+      return replaced()
     }
     if (op) pending.shift()
     online = true
     failed = false
     // The answer is about the jam this player has moved on from.
     if (to !== jam) {
+      if (!r.ok && Object.entries(op.patch).some(([k, v]) => (data.state[k] ?? 0) !== v)) {
+        promised = ''
+        notice('Someone else changed the jam you left first · Your last edit there was not saved')
+      }
       busy = false
       return sync()
     }
@@ -416,6 +422,36 @@ async function sync() {
   status()
   if (!solo || pending.length)
     timer = setTimeout(sync, pause())
+}
+// The site was updated while this tab was open. What it has not sent waits in the tab for the page after a reload.
+function replaced() {
+  outdated = true
+  busy = false
+  try {
+    const kept = JSON.parse(sessionStorage.getItem('beatfarmer.unsent')) || []
+    sessionStorage.setItem('beatfarmer.unsent', JSON.stringify([...kept, ...pending]))
+    pending.length = 0
+  } catch {}
+  // Solo needs no server. Its beat would not outlast a reload.
+  if (solo) return
+  ready = false
+  cancelGesture()
+  cancelSlider()
+  cancelWaveDrag()
+  stop()
+  render()
+  status()
+  quiet()
+}
+// They keep the stamps they expect, so they can still lose to another player.
+function unsent() {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem('beatfarmer.unsent')) || []
+    sessionStorage.removeItem('beatfarmer.unsent')
+    return kept.map((op) => ({ ...op, appVersion }))
+  } catch {
+    return []
+  }
 }
 // An edit that lost leaves the history, and is kept until its player has chosen. The same change is no loss.
 function turnDown({ patch, id }) {
@@ -652,6 +688,7 @@ function initControls() {
   }
   $('redo').onclick = redo
   $('toastUndo').onclick = () => offered && stack().at(-1) === offered && undo()
+  $('toastReload').onclick = () => location.reload()
   $('toastKeep').onclick = dropRejected
   $('toastMine').onclick = () => {
     const mine = rejected

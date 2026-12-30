@@ -7,9 +7,9 @@ import './public/model.js'
 import { applyEdit, wellFormed } from './session.mjs'
 const { initial, merged, upgrade, restore } = globalThis.patternModel
 const path = (f) => fileURLToPath(new URL(f, import.meta.url))
-const read = (f) => readFileSync(path(f), f.endsWith('.woff2') ? undefined : 'utf8')
+const read = (f) => readFileSync(path(f), /\.(woff2|png|jpg)$/.test(f) ? undefined : 'utf8')
 const hash = (b) => createHash('sha256').update(b).digest('hex')
-export const mimes = { js: 'text/javascript', css: 'text/css', woff2: 'font/woff2' }
+export const mimes = { js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', png: 'image/png', jpg: 'image/jpeg' }
 export function assets(hosted = false) {
   const files = new Map()
   for (const f of [
@@ -32,6 +32,8 @@ export function assets(hosted = false) {
     'lessons.js',
     'lessons.css',
     'app.js',
+    'icon.png',
+    'preview.jpg',
     'fonts/barlow-condensed-latin-700-normal.woff2',
     'fonts/barlow-condensed-latin-800-normal.woff2',
     'fonts/instrument-sans-latin-400-normal.woff2',
@@ -61,7 +63,7 @@ export function launch({ test = false, seed, port = 0 } = {}) {
     const host = '127.0.0.1:' + server.address().port
     const reply = (status, body = '', mime = 'text/plain') => {
       res.writeHead(status, {
-        'Content-Type': mime.startsWith('font/') ? mime : mime + '; charset=utf-8',
+        'Content-Type': /^(font|image)/.test(mime) ? mime : mime + '; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
         'Cross-Origin-Resource-Policy': 'same-origin',
