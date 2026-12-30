@@ -33,7 +33,7 @@
         </svg>
         BeatFarmer
       </h1>
-      <span id="status" role="status">Starting…</span>
+      <span id="status" role="status">Loading beat</span>
       <div class="segmented mode" role="group" aria-label="Who can edit">
         <button id="jam" aria-pressed="true">Shared jam</button>
         <button id="solo" aria-pressed="false">Solo</button>
@@ -83,11 +83,11 @@
 
     <div class="deck">
       <div class="transport" role="group" aria-label="Playback">
-        <button id="play">Play</button>
-        <button id="record" class="outline" data-icon="record" aria-pressed="false">Record</button>
+        <button id="play" disabled>Play</button>
+        <button id="record" class="outline" data-icon="record" aria-pressed="false" disabled>Record</button>
         <div class="edits">
-          <button id="undo" class="outline" data-icon="undo">Undo</button>
-          <button id="redo" class="outline" data-icon="redo">Redo</button>
+          <button id="undo" class="outline" data-icon="undo" disabled>Undo</button>
+          <button id="redo" class="outline" data-icon="redo" disabled>Redo</button>
         </div>
       </div>
       <div class="setup" role="group" aria-label="Tempo and key">
@@ -127,22 +127,28 @@
         </div>
         <div id="strip"></div>
       </div>
-      <div class="songTools">
-        <div id="target" role="group" aria-label="Picked bars">
-          <button id="less" aria-label="One bar fewer" data-icon="minus"></button>
-          <span id="targetText" aria-live="polite">Whole loop</span>
-          <button id="extend" aria-label="One bar more" data-icon="plus"></button>
+      <div class="songRow">
+        <div class="songTools" role="group" aria-label="Change the picked bars">
+          <div id="target" role="group" aria-label="Picked bars">
+            <button id="less" aria-label="One bar fewer" data-icon="minus"></button>
+            <span id="targetText" aria-live="polite">Whole loop</span>
+            <button id="extend" aria-label="One bar more" data-icon="plus"></button>
+          </div>
+          <button id="only" class="quiet" aria-pressed="false">Only drums</button>
+          <button id="duplicate" class="quiet" data-icon="duplicate">Duplicate</button>
+          <button id="vary" class="quiet" data-icon="vary">Vary</button>
+          <button id="loopThese" class="quiet" data-icon="loop" aria-pressed="false">Loop these</button>
+          <button id="moreTools" class="quiet" aria-expanded="false" aria-controls="others">More</button>
+          <div id="others">
+            <button id="repeat" class="quiet" data-icon="repeat">Repeat to end</button>
+            <button id="copy" class="quiet" data-icon="copy">Copy</button>
+            <button id="paste" class="quiet" data-icon="paste">Paste</button>
+            <button id="clear" class="quiet" data-icon="x">Clear</button>
+            <button id="remove" class="quiet" data-icon="trash">Delete bars</button>
+            <button id="shareMore" class="quiet" data-icon="link">Copy link</button>
+          </div>
         </div>
-        <button id="only" class="quiet" aria-pressed="false">Only drums</button>
-        <button id="duplicate" class="quiet" data-icon="duplicate">Duplicate</button>
-        <button id="repeat" class="quiet" data-icon="repeat">Repeat to end</button>
-        <button id="vary" class="quiet" data-icon="vary">Vary</button>
-        <button id="loopThese" class="quiet" data-icon="loop" aria-pressed="false">Loop these</button>
-        <button id="copy" class="quiet" data-icon="copy">Copy</button>
-        <button id="paste" class="quiet" data-icon="paste">Paste</button>
-        <button id="clear" class="quiet" data-icon="x">Clear</button>
-        <button id="remove" class="quiet" data-icon="trash">Delete bars</button>
-        <button id="newBeat" class="outline" data-icon="spark">New beat</button>
+        <button id="newBeat" class="outline" data-icon="spark" disabled>New beat</button>
       </div>
     </section>
 
@@ -169,6 +175,11 @@
             <button data-zoom="2">2</button>
             <button data-zoom="4">4</button>
           </div>
+        </div>
+        <div id="pager" role="group" aria-label="Part of the song in view">
+          <button id="earlier" aria-label="Earlier" data-icon="left"></button>
+          <output id="where"></output>
+          <button id="later" aria-label="Later" data-icon="right"></button>
         </div>
         <button id="follow" class="chip" aria-pressed="true" data-icon="follow">Follow</button>
         <p id="guide"></p>
@@ -232,7 +243,7 @@
           </label>
         </section>
 
-        <section id="panel-chords" role="tabpanel" aria-labelledby="tab-chords" data-part="chords">
+        <section id="panel-chords" role="tabpanel" aria-labelledby="tab-chords" data-part="chords" hidden>
           <div class="panelHead"><h3>Progressions</h3><span class="into"></span></div>
           <div id="progressions" class="rows"></div>
           <div class="panelHead"><h3>Sound</h3></div>
@@ -262,7 +273,7 @@
           </div>
         </section>
 
-        <section id="panel-melody" role="tabpanel" aria-labelledby="tab-melody" data-part="melody">
+        <section id="panel-melody" role="tabpanel" aria-labelledby="tab-melody" data-part="melody" hidden>
           <div class="panelHead"><h3>Ideas</h3><span class="into"></span></div>
           <div id="melodies" class="rows"></div>
           <div class="panelHead"><h3>Notes</h3></div>
@@ -280,7 +291,7 @@
           </label>
         </section>
 
-        <section id="panel-synth" role="tabpanel" aria-labelledby="tab-synth" data-part="synth">
+        <section id="panel-synth" role="tabpanel" aria-labelledby="tab-synth" data-part="synth" hidden>
           <div id="synth">
             <div class="wtTop">
               <h3 id="synthTitle">Plays on</h3>
@@ -312,6 +323,18 @@
     <footer>
       <span id="privacy"></span>
     </footer>
-    <div id="toast" role="status" hidden><span id="notice"></span><button id="toastUndo">Undo</button></div>
+    <div id="toast" role="status" hidden>
+      <span id="notice"></span><button id="toastUndo">Undo</button>
+      <span class="choice"><button id="toastKeep">Keep theirs</button><button id="toastMine">Use mine</button></span>
+    </div>
+    <dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText">
+      <h2 id="askTitle">Change this beat?</h2>
+      <p id="askText">A copy leaves theirs as it is. Editing together changes it for everyone with the link.</p>
+      <div>
+        <button id="askCopy">Make a copy</button>
+        <button id="askJoin" class="outline">Edit together</button>
+        <button id="askNo" class="quiet">Not now</button>
+      </div>
+    </dialog>
   </body>
 </html>

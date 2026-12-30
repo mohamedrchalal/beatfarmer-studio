@@ -213,7 +213,7 @@ export async function browser(port, width, height, hash = '', { lessons = false 
         key,
         modifiers,
         code: key === ' ' ? 'Space' : key.length === 1 ? 'Key' + key.toUpperCase() : key,
-        windowsVirtualKeyCode: key === 'Enter' ? 13 : key === ' ' ? 32 : undefined,
+        windowsVirtualKeyCode: { Enter: 13, ' ': 32, Escape: 27 }[key],
       })
   }
   return { js, send, check, reload, shot, click, touch, mouse, key, pos, errors, posts, url }

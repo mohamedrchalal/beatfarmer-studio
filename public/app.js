@@ -34,6 +34,8 @@ const symbols = {
   up: 'M6 14l6-6 6 6',
   fill: 'M4 17h2M8 17h2M12 17h1M14 14h1M16 11h1M18 8h1M20 5h.5',
   sound: 'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+  left: 'M14 6l-6 6 6 6',
+  right: 'M10 6l6 6-6 6',
   upload: 'M12 16V5M8 9l4-4 4 4M5 19h14',
 }
 function drawIcons() {
@@ -68,25 +70,99 @@ let solo = false,
   rev = -1,
   online = false
 let busy = false,
+  failed = false,
   timer,
   message,
-  slider
+  slider,
+  // The edit a message offers to undo, a result shown in the hint line, and edits another player beat.
+  offered = null,
+  hint = '',
+  rejected = null
 // On the public site every visitor gets a jam of their own, and its link lets others in.
-const jam = hosted ? openJam() : ''
+// Somebody else's beat is a guest's to play. The first change asks whose beat it is for.
+let guest = false,
+  mine = false,
+  ours = !hosted,
+  jam = hosted ? openJam() : ''
 function openJam() {
   const good = (id) => /^[a-z0-9]{16}$/.test(id || '')
-  let id = new URLSearchParams(location.search).get('jam')
-  if (!good(id)) {
-    try {
-      id = localStorage.getItem('beatfarmer.jam')
-    } catch {}
-    if (!good(id)) id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => (n % 36).toString(36)).join('')
-    try {
-      localStorage.setItem('beatfarmer.jam', id)
-    } catch {}
-    history.replaceState(null, '', '/?jam=' + id + location.hash)
+  const linked = new URLSearchParams(location.search).get('jam'),
+    { own, joined } = myJams()
+  if (good(linked)) {
+    ours = linked === own || joined.includes(linked)
+    return linked
   }
+  mine = ours = true
+  const id = good(own) ? own : newId()
+  history.replaceState(null, '', '/?jam=' + id + location.hash)
   return id
+}
+function newId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => (n % 36).toString(36)).join('')
+}
+// The jams this browser edits without asking. The bare address opens the first of its own that has been used.
+function myJams() {
+  try {
+    return { own: localStorage.getItem('beatfarmer.jam'), joined: JSON.parse(localStorage.getItem('beatfarmer.joined')) || [] }
+  } catch {
+    return { joined: [] }
+  }
+}
+function remember(id, mine) {
+  const { own, joined } = myJams()
+  try {
+    if (mine && !own) localStorage.setItem('beatfarmer.jam', id)
+    else if (id !== own)
+      localStorage.setItem('beatfarmer.joined', JSON.stringify([id, ...joined.filter((x) => x !== id)].slice(0, 50)))
+  } catch {}
+}
+// Give a beat a jam and a link of its own. The one it came from stays as it was.
+function newJam(beat) {
+  jam = newId()
+  mine = true
+  guest = false
+  remember(jam, true)
+  history.pushState(null, '', '/?jam=' + jam + location.hash)
+  histories[0] = []
+  futures[0] = []
+  pending.length = 0
+  rejected = null
+  rev = -1
+  stamps = {}
+  shared = { ...beat }
+  const patch = arrange.diff(initial, beat),
+    id = crypto.randomUUID()
+  if (Object.keys(patch).length)
+    pending.push({ patch, expect: Object.fromEntries(Object.keys(patch).map((k) => [k, ''])), id, appVersion })
+  for (const k in patch) stamps[k] = id
+  if (!solo) state = shared
+  render()
+  status()
+  sync()
+}
+// Hold on to what was about to happen until the guest has chosen.
+let afterAsk = null,
+  asked = 0
+function mayEdit(run) {
+  if (!guest || solo) return true
+  afterAsk = run
+  asked = performance.now()
+  if (!$('ask').open) $('ask').showModal()
+  return false
+}
+function answer(copy) {
+  // The tap that brought the question up is not an answer to it.
+  if (performance.now() - asked < 350) return
+  const run = afterAsk
+  $('ask').close()
+  if (copy) newJam(shared)
+  else {
+    guest = false
+    remember(jam, false)
+    status()
+  }
+  run?.()
+  if (copy) notice('This copy is yours · It has its own link')
 }
 let active = 0
 // Ask often while the jam is moving and less once it is quiet.
@@ -104,23 +180,78 @@ const stamp = (k) => (solo ? localStamps : stamps)[k] || ''
 function notice(text, undoable = false) {
   clearTimeout(message)
   // A lesson says what comes next itself, and Undo is always in the bar above.
-  if (undoable && lesson) return void ($('toast').hidden = true)
+  if (undoable && lesson) return quiet()
+  // A phone has no room for a message over the grid, so the result goes in the hint line.
+  if (undoable && phone.matches) {
+    quiet()
+    hint = text
+    say(text)
+    message = setTimeout(quiet, 8000)
+    return describe()
+  }
   makeRoom()
-  $('notice').textContent = text
-  $('toastUndo').hidden = !undoable
+  hint = ''
+  offered = undoable ? stack().at(-1) : null
+  tell(text, undoable ? ['toastUndo'] : [])
+  message = setTimeout(quiet, undoable ? 8000 : 2900)
+}
+function tell(text, actions) {
+  if ($('notice').textContent !== text) $('notice').textContent = text
+  for (const id of ['toastUndo', 'toastKeep', 'toastMine']) $(id).hidden = !actions.includes(id)
   $('toast').hidden = false
-  message = setTimeout(() => ($('toast').hidden = true), undoable ? 8000 : 2900)
+}
+function quiet() {
+  clearTimeout(message)
+  offered = null
+  $('toast').hidden = true
+  if (hint) {
+    hint = ''
+    describe()
+  }
+  showRejected()
+}
+// Another player got there first. Say what they chose until this player has picked one of the two.
+function showRejected() {
+  if (!rejected || solo) return
+  for (const k in rejected) if ((shared[k] ?? 0) === rejected[k]) delete rejected[k]
+  const free = $('toast').hidden || !$('toastKeep').hidden
+  if (!Object.keys(rejected).length) {
+    rejected = null
+    if (free) $('toast').hidden = true
+  } else if (free) tell(rejectedText(), ['toastKeep', 'toastMine'])
+}
+function rejectedText() {
+  const keys = Object.keys(rejected),
+    k = keys[0],
+    control = !isEvent(k) && $(k)
+  if (isEvent(k)) {
+    const bar = 1 + Math.floor(timeOf(k) / BAR)
+    return 'Someone else changed bar ' + bar + ' first'
+  }
+  if (keys.length > 1 || !control) return 'Someone else changed the sound first'
+  const words = (v) => (control.options ? [...control.options].find((o) => +o.value === v)?.text : v)
+  return control.getAttribute('aria-label') + ' changed to ' + words(state[k]) + ' · You had ' + words(rejected[k])
+}
+function dropRejected() {
+  rejected = null
+  $('toast').hidden = true
 }
 function status() {
   $('status').textContent = solo
-    ? 'Only you'
-    : !online
-      ? pending.length
-        ? 'Edits queued'
-        : 'Connecting…'
-      : pending.length
-        ? 'Saving…'
-        : 'Connected'
+    ? 'Resets on reload'
+    : !ready
+      ? failed
+        ? 'Retrying…'
+        : 'Loading beat'
+      : !online
+        ? pending.length
+          ? 'Edits queued'
+          : 'Reconnecting…'
+        : pending.length
+          ? 'Saving…'
+          : guest
+            ? 'Shared with you'
+            : 'Connected'
 }
 // `how` is 'undo', 'redo' or 'record'. A recording take is one undo step.
 function edit(data, how) {
@@ -136,11 +267,15 @@ function edit(data, how) {
       expect[k] = stamp(k)
     }
   if (!Object.keys(patch).length) return false
+  const [key] = Object.keys(patch)
+  const again = () => edit(data, how) && isEvent(key) && patch[key] && did({ d: 'step', c: 'chord', n: 'note' }[key[0]])
+  if (!mayEdit(again)) return false
   const next = merged(state, patch)
   if (!next) {
     notice('Occupied · Choose a free step')
     return false
   }
+  if (mine && !solo) remember(jam, true)
   if (how !== 'undo') {
     const h = stack(),
       last = h.at(-1)
@@ -154,6 +289,8 @@ function edit(data, how) {
     for (const k in patch) h.at(-1).after[k] = id
   }
   for (const k in patch) (solo ? localStamps : stamps)[k] = id
+  // A newer choice settles an older one that was turned down.
+  if (rejected && !solo && Object.keys(patch).some((k) => k in rejected)) dropRejected()
   if (solo) local = next
   else {
     shared = next
@@ -183,7 +320,7 @@ function undo() {
           if (prior.after[k] === item.expect[k]) prior.after[k] = id
         }
       future().push({ patch: item.patch, from: item.after, id })
-      $('toast').hidden = true
+      quiet()
     }
   } else notice('Changed by another player · Undo skipped')
   render()
@@ -209,7 +346,8 @@ async function sync() {
   if (busy || (solo && !pending.length)) return
   clearTimeout(timer)
   busy = true
-  const op = pending[0]
+  const op = pending[0],
+    from = jam
   try {
     const r = await fetch(hosted ? '/session?jam=' + jam + '&rev=' + rev : '/session', {
       signal: AbortSignal.timeout(3500),
@@ -224,6 +362,11 @@ async function sync() {
     })
     if (!r.ok && r.status !== 409) throw Error()
     const data = await r.json()
+    // The beat moved to a jam of its own while this was on its way.
+    if (from !== jam) {
+      busy = false
+      return sync()
+    }
     if (data.version !== appVersion) {
       ready = false
       stop()
@@ -232,7 +375,9 @@ async function sync() {
     }
     if (op) pending.shift()
     online = true
+    failed = false
     if (op || data.rev !== rev || !ready) {
+      const first = rev < 0 && !op
       active = performance.now()
       let next = data.state
       stamps = data.stamps
@@ -242,22 +387,36 @@ async function sync() {
         for (const k in p.patch) stamps[k] = p.id
       }
       shared = next
+      if (first && !ours) guest = Object.keys(next).some((k) => isEvent(k) && next[k])
+      if (!r.ok) turnDown(op)
       if (!solo) {
         if (gesture && gesture.conflict(next)) cancelGesture()
         if (slider && stamp(slider.id) !== slider.start) cancelSlider()
         ready = true
         state = next
         render()
-        if (!r.ok) notice('Edit conflicted · Kept shared changes')
       }
     }
   } catch (e) {
     online = false
+    failed = true
   }
   busy = false
   status()
   if (!solo || pending.length)
     timer = setTimeout(sync, pause())
+}
+// An edit that lost leaves the history, and is kept until its player has chosen. The same change is no loss.
+function turnDown({ patch, id }) {
+  const lost = Object.entries(patch).filter(([k, v]) => (shared[k] ?? 0) !== v)
+  if (lost.length) rejected = { ...rejected, ...Object.fromEntries(lost) }
+  for (const list of [histories, futures])
+    list[0] = list[0].filter((item) => {
+      if (item.id === id) return false
+      for (const k in item.after)
+        if (item.after[k] === id) for (const part of ['patch', 'before', 'expect', 'after']) delete item[part][k]
+      return !item.after || Object.keys(item.after).length > 0
+    })
 }
 function showPrivacy() {
   $('privacy').textContent = solo ? 'Solo resets on reload' : hosted ? 'Anyone with the link can edit' : 'Shared on this PC'
@@ -273,10 +432,29 @@ function mode(next) {
   ready = solo || rev >= 0
   state = solo ? local : shared
   showPrivacy()
-  $('share').disabled = solo
+  quiet()
   render()
   status()
   if (!solo) sync()
+}
+async function share() {
+  if (solo) {
+    const draft = local
+    local = { ...initial }
+    localStamps = {}
+    histories[1] = []
+    futures[1] = []
+    newJam(draft)
+    mode(false)
+    return notice('Saved · This jam has its own link')
+  }
+  if (mine) remember(jam, true)
+  try {
+    await navigator.clipboard.writeText(location.href)
+    notice(hosted ? 'Link copied · Anyone with it can play along' : 'Local link copied')
+  } catch {
+    notice('Could not copy · Use the address bar')
+  }
 }
 function displayRange(k, val) {
   const input = $(k),
@@ -340,12 +518,21 @@ function render() {
   renderSong()
   renderIdeas()
   renderWavetable()
+  // An offer to undo is only good while that edit is the last one.
+  if (offered && stack().at(-1) !== offered) quiet()
+  showRejected()
+  for (const id of ['share', 'shareMore']) {
+    setLabel(id, solo && hosted ? 'Save as new jam' : 'Copy link')
+    $(id).disabled = !ready || (solo && (!hosted || !eventsIn({ from: 0, to: 32, parts: everyPart }).length))
+  }
   $('record').setAttribute('aria-pressed', recording)
   $('play').innerHTML = running ? svg('M5 5H19V19H5Z') + 'Stop' : svg('M6 3L21 12L6 21Z') + 'Play'
   tune()
   renderLessons()
 }
 function guidance() {
+  if (!ready) return ''
+  if (hint) return hint
   if (recording) return 'Play the pads, A S D F, 1 to 7 or Z to /'
   if (!Object.keys(state).some((k) => isEvent(k) && timeOf(k) < total()))
     return 'Start with a groove or New beat'
@@ -427,14 +614,13 @@ function initControls() {
   $('play').onclick = play
   $('solo').onclick = () => mode(true)
   $('jam').onclick = () => mode(false)
-  $('share').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(location.href)
-      notice(hosted ? 'Link copied · Anyone with it can play along' : 'Local link copied')
-    } catch {
-      notice('Could not copy · Use the address bar')
-    }
-  }
+  $('share').onclick = $('shareMore').onclick = share
+  $('askCopy').onclick = () => answer(true)
+  $('askJoin').onclick = () => answer(false)
+  $('askNo').onclick = () => $('ask').close()
+  $('ask').onclose = () => (afterAsk = null)
+  // Back leads from a copy to the beat it came from.
+  if (hosted) addEventListener('popstate', () => new URLSearchParams(location.search).get('jam') !== jam && location.reload())
   const undoButton = $('undo')
   let undoTouch
   undoButton.onpointerdown = (e) => {
@@ -451,9 +637,24 @@ function initControls() {
     if (!e.detail || (e.pointerType !== 'touch' && !e.sourceCapabilities?.firesTouchEvents)) undo()
   }
   $('redo').onclick = redo
-  $('toastUndo').onclick = undo
+  $('toastUndo').onclick = () => offered && stack().at(-1) === offered && undo()
+  $('toastKeep').onclick = dropRejected
+  $('toastMine').onclick = () => {
+    const mine = rejected
+    dropRejected()
+    edit(mine)
+  }
   setupLocal()
+  // Holding Enter presses a button once. Only the tempo keeps counting.
+  addEventListener(
+    'keydown',
+    (e) => {
+      if (e.repeat && e.key === 'Enter' && e.target.matches?.('button:not(#up,#down)')) e.preventDefault()
+    },
+    true,
+  )
   document.onkeydown = (e) => {
+    if ($('ask').open) return
     if (e.key === 'Escape') {
       if (!busyHands()) pick ? setPick(null) : leaveLesson()
       cancelWaveDrag()

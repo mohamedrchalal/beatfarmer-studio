@@ -48,7 +48,6 @@ function initEditor() {
   $('octUp').onclick = () => shiftNotes(12)
   $('inKey').onclick = () => {
     inKey = !inKey
-    if (inKey) base = Math.min(base, 60)
     render()
   }
   drums.forEach((name, i) => {
@@ -92,6 +91,20 @@ function initEditor() {
   })
   for (const b of $('zoom').children) b.onclick = () => setZoom(+b.dataset.zoom)
   $('follow').onclick = () => setFollow(!follow)
+  $('earlier').onclick = () => turnPage(-1)
+  $('later').onclick = () => turnPage(1)
+  touchy.onchange = render
+  // One stop for the Tab key here too.
+  $('keyboard').onkeydown = (e) => {
+    const to = { ArrowUp: 'previousElementSibling', ArrowDown: 'nextElementSibling' }[e.key],
+      next = e.target[to]
+    if (!to) return
+    e.preventDefault()
+    if (!next) return
+    e.target.tabIndex = -1
+    next.tabIndex = 0
+    next.focus()
+  }
   window.addEventListener('pointermove', moveGesture)
   window.addEventListener('pointerup', finishGesture)
   window.addEventListener('pointercancel', cancelGesture)
@@ -110,6 +123,9 @@ function initEditor() {
     syncView(view)
   })
 }
+// Fingers get squares they can hit. The song strip above stays the overview.
+const touchy = matchMedia('(pointer: coarse), (max-width: 760px)')
+const span = () => (inKey && !touchy.matches ? 24 : 12)
 const muted = new Set()
 const speaker = 'M3 9h4l5-4v14l-5-4H3z'
 function muteButton(parent, track, name) {
@@ -136,14 +152,15 @@ function setFollow(on) {
   if (on && running) followPlayhead(lastTick)
 }
 function shiftNotes(by) {
-  base = clamp(base + by, 48, inKey ? 60 : 72)
+  base = clamp(base + by, 48, 84 - span())
   render()
 }
 // Move the note window to where new notes were written.
 function showNotes(list) {
-  const span = inKey ? 24 : 12
-  const outside = (b) => list.filter((p) => p < b || p > b + span).length
-  for (const b of inKey ? [60, 48] : [60, 48, 72]) if (outside(b) < outside(base)) base = b
+  const outside = (b) => list.filter((p) => p < b || p > b + span()).length
+  // Two octaves start on a C. One octave starts wherever it shows the most, as near the middle as it can.
+  const starts = span() > 12 ? [60, 48] : Array.from({ length: 25 }, (_, i) => 60 + (i % 2 ? -1 : 1) * Math.ceil(i / 2))
+  for (const b of starts) if (outside(b) < outside(base)) base = b
 }
 function selectChord(i) {
   choice = i + (seventh ? 7 : 0)
@@ -213,14 +230,25 @@ function syncView(tick, except) {
   }
   markView()
 }
+// A page is as many whole beats as fit, or whole steps where not even one beat does.
+function pageTicks() {
+  const width = viewTicks() + 0.5,
+    size = width >= 8 ? 8 : quant()
+  return Math.max(size, Math.floor(width / size) * size)
+}
+function turnPage(by) {
+  if (running) setFollow(false)
+  const page = pageTicks()
+  syncView(clamp((Math.round(view / page) + by) * page, 0, Math.max(0, total() - viewTicks())))
+}
 function followPlayhead(t) {
-  // A lesson that asks for a tap on the grid needs the grid to stay put.
-  if (lessonOnGrid()) return
+  // A lesson that asks for a tap on the grid needs the grid to stay put. So does a step held by the keyboard.
+  if (lessonOnGrid() || document.activeElement?.matches('.step:focus-visible')) return
   if (!follow || t < 0 || gesture || pan) return
   const width = viewTicks()
   if (width >= total() - 0.5) return
   if (t >= view - 0.5 && t < view + width - 0.5) return
-  const page = Math.max(8, Math.floor((width + 0.5) / 8) * 8)
+  const page = pageTicks()
   syncView(Math.floor(t / page) * page)
 }
 function ensureVisible(b) {
@@ -242,7 +270,7 @@ function rowNode(track, row) {
     b.type = 'button'
     b.className = 'step'
     b.dataset.t = t
-    b.tabIndex = t ? -1 : 0
+    b.tabIndex = t || track.querySelector('.line') ? -1 : 0
     b.setAttribute(
       'aria-label',
       labelFor(row) + ', bar ' + (1 + Math.floor(t / BAR)) + ', step ' + (1 + (t % BAR) / quant()),
@@ -274,7 +302,9 @@ function rulerNode(track) {
 }
 function build() {
   cancelGesture()
-  const at = view
+  const at = view,
+    held = document.activeElement?.closest?.('.step:focus-visible')
+  const spot = held && [held.parentElement.dataset.row, +held.dataset.t]
   rowData.clear()
   $('keyboard').replaceChildren()
   for (const { id, track } of scrollers) {
@@ -291,6 +321,7 @@ function build() {
       for (const p of noteRows) {
         const n = pitchName(p)
         const k = button('keyboard', 'Play ' + n, n, /[♭♯]/.test(n) ? 'black' : 'white')
+        k.tabIndex = p === noteRows[0] ? 0 : -1
         k.dataset.pitch = p
         k.onpointerdown = (e) => {
           if (!e.isPrimary || e.button) return
@@ -308,6 +339,11 @@ function build() {
   }
   syncView(at < total() ? at : 0)
   mark(lastTick)
+  // Whoever was on a step stays on it, or on the nearest one that is left.
+  if (!spot) return
+  const [row, t] = spot,
+    near = (a, b) => Math.abs(a - row.slice(1)) - Math.abs(b - row.slice(1))
+  focusStep(row[0] === 'n' ? 'n' + [...noteRows].sort(near)[0] : row, t)
 }
 function mark(t) {
   lastTick = t
@@ -339,9 +375,10 @@ function addBlock(data, item) {
 function chooseRows() {
   const scale = ideas.scaleOf(state),
     used = new Set()
+  base = Math.min(base, 84 - span())
   for (const k in state)
     if (k[0] === 'n' && isEvent(k) && state[k] && timeOf(k) < total()) used.add(+laneOf(k).slice(1))
-  const top = Math.min(84, base + (inKey ? 24 : 12))
+  const top = Math.min(84, base + span())
   noteRows = []
   for (let p = top; p >= base; p--)
     if (!inKey || used.has(p) || scale.includes(p % 12)) noteRows.push(p)
@@ -454,7 +491,7 @@ function eventPatch(old, row, x, len, code = 0) {
   return patch
 }
 function remove(n) {
-  if (n && edit({ [n.key]: 0 })) did({ d: 'step', c: 'chord', n: 'remove' }[n.key[0]])
+  if (n && edit({ [n.key]: 0 })) did({ d: 'unstep', c: 'chord', n: 'remove' }[n.key[0]])
 }
 function cancelGesture() {
   if (gesture) {
@@ -696,7 +733,7 @@ function finishGesture(e) {
   cancelGesture()
   if (!dest) return
   if (g.drum) {
-    if ((!g.single || !g.moved) && edit(g.patch)) did('step')
+    if ((!g.single || !g.moved) && edit(g.patch)) did(g.on ? 'step' : 'unstep')
     return
   }
   if (!g.moved) {
@@ -721,7 +758,7 @@ function focusStep(row, t) {
   const a = rowData.get(row)
   if (!a) return
   const b = a.cells[Math.floor(clamp(t, 0, total() - 1) / quant())]
-  for (const other of a.cells) if (other.tabIndex === 0) other.tabIndex = -1
+  for (const other of a.r.parentElement.querySelectorAll('.step[tabindex="0"]')) other.tabIndex = -1
   b.tabIndex = 0
   b.focus({ preventScroll: true })
   ensureVisible(b)

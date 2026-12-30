@@ -21,6 +21,7 @@ function toggleRecord() {
     render()
     return
   }
+  if (!mayEdit(toggleRecord)) return
   setRecording(true)
   if (running) render()
   else play(true)

@@ -18,10 +18,23 @@ main {
   color: var(--text-body);
   white-space: nowrap;
 }
-.zoom {
+.zoom,
+#pager {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+#pager {
+  display: none;
+  gap: 0;
+}
+#pager button {
+  width: 44px;
+  padding: 0;
+}
+#where {
+  min-width: 68px;
+  text-align: center;
 }
 .zoom button {
   min-width: 36px;
@@ -128,14 +141,15 @@ article {
 .mute[aria-pressed='true'] svg + svg {
   display: block;
 }
+/* A muted part loses its color, not its contrast, so it can still be worked on. */
 body[data-muted~='d'] #hits,
-body[data-muted~='c'] #lane .line,
+body[data-muted~='c'] #lane,
 body[data-muted~='n'] #roll,
 body[data-muted~='d0'] [data-row='d0'],
 body[data-muted~='d1'] [data-row='d1'],
 body[data-muted~='d2'] [data-row='d2'],
 body[data-muted~='d3'] [data-row='d3'] {
-  opacity: 0.4;
+  --part: var(--text-muted);
 }
 .across {
   min-width: 0;
@@ -232,6 +246,21 @@ body[data-muted~='d3'] [data-row='d3'] {
 .step.offbeat::before {
   background: var(--surface-card);
 }
+/* A mark in the corner shows where an empty step is. */
+.step[aria-pressed='false']::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  bottom: 5px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+:is(#lane, #roll) .step:not(.beat)::after,
+.step:is(.paintOn, .paintOff)::after {
+  display: none;
+}
 .step.downbeat::before {
   left: 3px;
 }
@@ -286,7 +315,7 @@ body[data-muted~='d3'] [data-row='d3'] {
 }
 #hits .step[aria-pressed='true']::before,
 #hits .paintOn::before {
-  background: var(--drums);
+  background: var(--part);
 }
 #hits .paintOff::before {
   background: var(--surface-card) !important;
@@ -296,7 +325,7 @@ body[data-muted~='d3'] [data-row='d3'] {
   z-index: 1;
   inset: 8px auto;
   border-radius: 2px;
-  background: var(--drums);
+  background: var(--part);
   cursor: pointer;
 }
 .subhit::before {
@@ -627,10 +656,24 @@ body[data-muted~='d3'] [data-row='d3'] {
   color: var(--warn);
 }
 
-@media (pointer: coarse) {
+/* Every square is big enough for a finger. Earlier and Later turn the page, and the song strip shows it all. */
+@media (pointer: coarse), (max-width: 760px) {
   #hits,
-  #pads {
+  #pads,
+  #roll,
+  #keyboard,
+  #lane {
     --row: 44px;
+  }
+  .sequence {
+    --step-min: 44px;
+  }
+  .ruler {
+    height: 32px;
+    line-height: 32px;
+  }
+  #noteRuler .ruler b {
+    line-height: 32px;
   }
   #pads {
     grid-auto-rows: 44px;
@@ -643,19 +686,63 @@ body[data-muted~='d3'] [data-row='d3'] {
     width: 44px;
     min-height: 44px;
   }
-  #roll,
-  #keyboard {
-    --row: 32px;
+  .block {
+    line-height: 40px;
+  }
+  .snap {
+    line-height: 36px;
   }
   #roll .block {
-    line-height: 30px;
+    line-height: 42px;
   }
   #roll .snap {
-    line-height: 26px;
+    line-height: 38px;
   }
   .block i {
     width: 20px;
   }
+  .zoom {
+    display: none;
+  }
+  #pager {
+    display: flex;
+  }
+}
+/* Hold the space until the app has filled it in, so nothing jumps. */
+:where(#play, [data-icon]):where(:not(:has(svg)))::before {
+  content: '';
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.rail.head {
+  min-height: var(--control);
+}
+#grooves:empty {
+  height: 282px;
+}
+#mix:empty {
+  height: calc(4 * (var(--control) + 4px));
+}
+#strip:empty {
+  height: 104px;
+}
+#hits:empty,
+#pads:empty {
+  height: calc(4 * var(--row));
+}
+#lane:empty {
+  height: var(--row);
+}
+#roll:empty,
+#keyboard:empty {
+  height: calc(15 * var(--row));
+}
+:is(#topRuler, #noteRuler):empty {
+  height: 24px;
+}
+#palette:empty {
+  height: var(--control);
 }
 @media (max-width: 1100px) {
   main {
@@ -698,13 +785,14 @@ body[data-muted~='d3'] [data-row='d3'] {
     background: transparent;
     box-shadow: inset 0 3px var(--part, var(--primary));
   }
-  .zoom {
-    display: none;
-  }
   .viewTools {
     flex-wrap: wrap;
     justify-content: space-between;
+    gap: 4px;
     padding: 4px 0;
+  }
+  .viewTools label span {
+    display: none;
   }
   #guide {
     flex: 1 1 100%;
@@ -715,15 +803,6 @@ body[data-muted~='d3'] [data-row='d3'] {
   body[data-part='melody'] article:not(#melody),
   body[data-part='synth'] :is(#timeline, .viewTools) {
     display: none;
-  }
-  .sequence {
-    --step-min: 36px;
-  }
-  [data-grid='8'] .sequence {
-    --step-min: 52px;
-  }
-  [data-grid='32'] .sequence {
-    --step-min: 26px;
   }
   .rail.head {
     grid-column: 1 / -1;
@@ -743,14 +822,11 @@ body[data-muted~='d3'] [data-row='d3'] {
     grid-column: 2;
   }
   .pad {
-    padding: 0 6px;
-    gap: 4px;
+    justify-content: center;
+    padding: 0 2px;
   }
   .pad svg {
     display: none;
-  }
-  .padRow .mute {
-    width: 32px;
   }
   .harmony {
     grid-column: 1 / -1;
@@ -788,10 +864,35 @@ body[data-muted~='d3'] [data-row='d3'] {
   }
 }
 @media (max-width: 359px) {
+  #follow svg {
+    display: none;
+  }
+  #where {
+    min-width: 52px;
+  }
   .edits button {
     padding: 0 6px;
   }
   .mode button {
     padding: 0 6px;
   }
+}
+
+/* Steps have no border of their own. With forced colours, only an edge shows where they are. */
+@media (forced-colors: active) {
+  .step {
+    border: 1px solid ButtonBorder;
+  }
+  .step[aria-pressed='true'] {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+@media (max-width: 760px) {
+  #learn:not(:has(svg)) {
+    font-size: 0;
+  }
+}
+.mixRow input[type='range'] {
+  width: 100%;
 }

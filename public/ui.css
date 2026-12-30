@@ -437,7 +437,7 @@ kbd {
   overflow-x: auto;
   padding: 2px 2px 6px;
   scrollbar-width: thin;
-  touch-action: pan-x;
+  touch-action: manipulation;
   user-select: none;
 }
 .bar {
@@ -527,12 +527,25 @@ kbd {
   background: var(--text-ink);
   pointer-events: none;
 }
+.songRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding-top: 4px;
+}
 .songTools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  padding-top: 4px;
+}
+#others {
+  display: contents;
+}
+#moreTools,
+#shareMore {
+  display: none;
 }
 #target {
   display: flex;
@@ -554,13 +567,16 @@ kbd {
 #only {
   display: none;
 }
-#newBeat {
-  margin-left: auto;
-}
+/* One filled button at a time: New beat while there is nothing to play, then Play. */
 #song.empty #newBeat {
   color: var(--on-primary);
   background: var(--primary);
   border-color: transparent;
+}
+body:has(#song.empty) #play:not(:active) {
+  color: var(--text-ink);
+  background: transparent;
+  border-color: var(--edge);
 }
 
 /* Message with an optional Undo */
@@ -583,6 +599,10 @@ kbd {
 #notice {
   padding: 8px 12px 8px 0;
 }
+.choice {
+  display: flex;
+  gap: 4px;
+}
 #toast button {
   color: var(--band-ink);
   text-decoration: underline;
@@ -593,6 +613,48 @@ kbd {
 }
 #toast button:focus-visible {
   outline-color: var(--band-ink);
+}
+/* The one question that waits for an answer: whose beat is this change for? */
+#ask {
+  width: 400px;
+  max-width: calc(100vw - 24px);
+  padding: 24px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-ink);
+  background: var(--surface-elevated);
+}
+#ask::backdrop {
+  background: var(--surface-scrim);
+}
+#ask p {
+  margin: 8px 0 20px;
+  color: var(--text-label);
+  font-size: 16px;
+  line-height: 1.5;
+}
+#ask div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#ask button {
+  min-height: 44px;
+}
+#askCopy {
+  color: var(--on-primary);
+  background: var(--primary);
+}
+#askNo {
+  margin-left: auto;
+}
+@media (max-width: 440px) {
+  #ask div {
+    display: grid;
+  }
+  #askNo {
+    margin-left: 0;
+  }
 }
 footer {
   padding: 8px var(--side) 24px;
@@ -610,12 +672,31 @@ footer {
 @media (pointer: coarse), (max-width: 760px) {
   :root {
     --control: 44px;
+    --rail: 204px;
+  }
+  /* A tap anywhere on a bar picks the whole bar. "Only" narrows it to one part. */
+  #strip {
+    grid-template-columns: repeat(var(--bars), minmax(52px, 280px)) 44px;
+  }
+  .bar .clip {
+    pointer-events: none;
+  }
+  .barHead::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  #only {
+    display: inline-flex;
+  }
+  #target button {
+    width: 44px;
   }
 }
 @media (max-width: 760px) {
   :root {
     --side: 12px;
-    --rail: 88px;
+    --rail: 100px;
     --gap: 8px;
   }
   header {
@@ -669,7 +750,8 @@ footer {
   .edits button {
     padding: 0 9px;
   }
-  .edits svg {
+  .edits svg,
+  .edits button::before {
     display: none;
   }
   .setup {
@@ -704,52 +786,64 @@ footer {
     flex-direction: row;
     align-items: center;
   }
-  /* A tap anywhere on a bar picks the whole bar. "Only" narrows it to one part. */
   #strip {
     grid-template-columns: repeat(var(--bars), minmax(52px, 1fr)) 44px;
   }
   .bar button {
     min-height: 16px;
   }
-  .bar .clip {
-    pointer-events: none;
-  }
   .clip svg {
     height: 12px;
   }
-  .barHead::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
-  .songTools {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    margin: 0 calc(-1 * var(--side));
-    padding: 4px var(--side) 8px;
-    scrollbar-width: none;
+  /* The range and what is done to it most stay together. The rest is one tap away. */
+  .songRow {
+    flex-direction: column;
+    align-items: stretch;
   }
   .songTools > * {
-    flex: none;
+    flex: 1 1 auto;
   }
   .songTools .quiet {
+    padding: 0 8px;
     background: var(--surface-card);
   }
-  .songTools .quiet[aria-pressed='true'] {
+  .songTools .quiet[aria-pressed='true'],
+  #moreTools[aria-expanded='true'] {
+    color: var(--on-primary);
     background: var(--primary);
   }
+  .songTools > button svg,
+  .songTools > button::before {
+    display: none;
+  }
   #target {
+    flex: 1 0 60%;
     width: auto;
     margin-right: 0;
   }
-  #target button {
-    width: 44px;
+  #moreTools {
+    display: inline-flex;
   }
-  #only {
+  #others,
+  #newBeat {
+    display: none;
+  }
+  .more #others {
+    display: grid;
+    flex-basis: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+    gap: 4px;
+  }
+  #others button {
+    justify-content: flex-start;
+  }
+  #shareMore,
+  :is(.fresh, .more) #newBeat {
     display: inline-flex;
   }
   #toast {
     bottom: 76px;
+    flex-wrap: wrap;
     width: max-content;
   }
   footer {

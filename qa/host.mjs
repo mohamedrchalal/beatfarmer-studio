@@ -81,7 +81,7 @@ try {
   await stranger.js("location.href='/?jam=" + mine + "'")
   await wait(500)
   await stranger.check('typeof ready!=="undefined"&&ready&&state.bars===4')
-  await stranger.js('edit({bpm:133})')
+  await stranger.js('edit({bpm:133});asked=0;answer(false)')
   await a.check('state.bpm===133')
   await a.js('edit({swing:22})')
   await stranger.check('state.swing===22')

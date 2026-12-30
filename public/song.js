@@ -92,12 +92,15 @@ function buildStrip() {
     head.className = 'barHead'
     head.dataset.bar = i
     head.textContent = i + 1
+    // One stop for the Tab key. The arrow keys do the rest.
+    head.tabIndex = i ? -1 : 0
     bar.append(head)
     for (const part of everyPart) {
       const b = document.createElement('button')
       b.className = 'clip'
       b.dataset.bar = i
       b.dataset.part = part
+      b.tabIndex = -1
       b.innerHTML = '<svg viewBox="0 0 32 12" preserveAspectRatio="none" aria-hidden="true"><path/></svg>'
       bar.append(b)
     }
@@ -195,7 +198,12 @@ function renderSong() {
     : !whole(pick) ? 'Pick whole bars by their number to delete them'
     : full && 'Keep at least one bar')
   $('loopThese').setAttribute('aria-pressed', loopOn)
-  $('song').classList.toggle('empty', !Object.keys(state).some((k) => isEvent(k) && state[k]))
+  // Another roll of New beat costs nothing until something has been done with the last one.
+  const empty = ready && !Object.keys(state).some((k) => isEvent(k) && state[k])
+  const fresh = empty || (!!rolled && stack().at(-1) === rolled)
+  $('song').classList.toggle('empty', empty)
+  $('song').classList.toggle('fresh', fresh)
+  setLabel('newBeat', fresh || !ready ? 'New beat' : 'Replace whole beat')
   describe()
   markView()
 }
@@ -216,6 +224,9 @@ function describe() {
 }
 // An unavailable tool stays reachable and says why when used.
 const reasons = {}
+const changing = ['duplicate', 'repeat', 'vary', 'paste', 'clear', 'remove']
+let copied = -1000,
+  rolled = null
 function available(id, reason) {
   reasons[id] = reason || ''
   $(id).setAttribute('aria-disabled', !!reason)
@@ -231,6 +242,9 @@ function markSong(t) {
   needle.style.left = bar.offsetLeft + (bar.offsetWidth * (t % BAR)) / BAR + 'px'
 }
 function markView() {
+  $('where').textContent = 'Bar ' + (1 + Math.floor((view + 0.5) / BAR)) + '.' + (1 + Math.floor(((view + 0.5) % BAR) / 8))
+  available('earlier', view < 0.5 && 'This is the start')
+  available('later', view + viewTicks() > total() - 0.5 && 'This is the end')
   const el = $('strip').querySelector('.inView')
   if (!el || stripBars !== state.bars) return
   const width = Math.min(viewTicks(), total() - view)
@@ -317,11 +331,16 @@ const tools = {
 function useTool(id) {
   if (!ready) return
   if (reasons[id]) return notice(reasons[id])
+  if (changing.includes(id) && !mayEdit(() => useTool(id))) return
+  // The copy is picked now, so the second half of a double click would copy the copy.
+  if (id === 'duplicate' && performance.now() - copied < 500) return
   const before = [state, pick, loopOn]
   tools[id]()
+  if (id === 'duplicate') copied = performance.now()
   if (state !== before[0] || pick !== before[1] || loopOn !== before[2]) did(id)
 }
 function writeIdea(part, clip, name, extra) {
+  if (!mayEdit(() => writeIdea(part, clip, name, extra))) return
   const t = target()
   if (part === 'n') showNotes(clip.map((n) => +n.row.slice(1)))
   if (!apply(arrange.write(state, t, part, clip, extra), name + ' in ' + barsText(t))) return
@@ -329,8 +348,32 @@ function writeIdea(part, clip, name, extra) {
   did({ d: 'groove', c: 'progression', n: 'idea' }[part])
 }
 
+function addFill() {
+  if (!mayEdit(addFill)) return
+  const t = target()
+  if (!apply(ideas.fill(state, t, Math.random), 'Fill at the end of ' + barsText({ from: t.to - 1, to: t.to }))) return
+  if (!running) play()
+  did('fill')
+}
+function newBeat() {
+  if (!mayEdit(newBeat)) return
+  const { name, patch } = ideas.beat(state, Math.random)
+  base = 60
+  showNotes(Object.keys(patch).filter((k) => k[0] === 'n' && patch[k]).map((k) => +laneOf(k).slice(1)))
+  if (!apply(patch, name + ' beat at ' + (patch.bpm ?? state.bpm) + ' BPM', null)) return
+  rolled = stack().at(-1)
+  render()
+  if (!running) play()
+  did('beat')
+}
+function showMore(on) {
+  $('song').classList.toggle('more', on)
+  $('moreTools').setAttribute('aria-expanded', on)
+}
+
 function initSong() {
   for (const id in tools) $(id).onclick = () => useTool(id)
+  $('moreTools').onclick = () => showMore(!$('song').classList.contains('more'))
   const strip = $('strip')
   strip.addEventListener('pointerdown', (e) => {
     const cell = cellAt(e.target)
@@ -431,19 +474,8 @@ function initSong() {
     const b = button('melodies', name, '<span>' + name + '</span><small>' + about[name] + '</small>', 'row')
     b.onclick = () => writeIdea('n', make(state, target(), Math.random), name)
   }
-  $('fill').onclick = () => {
-    const t = target()
-    if (!apply(ideas.fill(state, t, Math.random), 'Fill at the end of ' + barsText({ from: t.to - 1, to: t.to }))) return
-    if (!running) play()
-    did('fill')
-  }
-  $('newBeat').onclick = () => {
-    const { name, patch } = ideas.beat(state, Math.random)
-    base = 60
-    if (!apply(patch, name + ' beat at ' + patch.bpm + ' BPM', null)) return
-    if (!running) play()
-    did('beat')
-  }
+  $('fill').onclick = addFill
+  $('newBeat').onclick = newBeat
 }
 function renderIdeas() {
   const lists = ideas.progressions[state.minor]

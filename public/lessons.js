@@ -11,10 +11,23 @@ let lesson = null,
   moving = 0,
   offering = 0,
   ignored = 0,
-  pressing = false
+  pressing = false,
+  gap = null
 
 const plays = (parts) => Object.keys(state).some((k) => isEvent(k) && state[k] && parts.includes(k[0]) && timeOf(k) < total())
 const lastBar = () => $('strip').querySelector('.barHead[data-bar="' + (state.bars - 1) + '"]')
+// An empty step in view for the first hit, the hi-hat's if it has one. It stays put until it is filled.
+function emptyStep() {
+  const free = (b) => b.isConnected && b.getAttribute('aria-pressed') === 'false'
+  if (gap && free(gap)) return gap
+  const from = Math.ceil(view / quant()),
+    to = Math.floor((view + viewTicks() + 0.5) / quant())
+  for (const row of ['d2', 'd1', 'd3', 'd0']) {
+    gap = rowData.get(row)?.cells.slice(from, to).find(free)
+    if (gap) return gap
+  }
+  return $('hits')
+}
 const keysHere = matchMedia('(hover: hover) and (pointer: fine)')
 // `does` is what finishes a step. `past` skips one that is already so. `tab` leads there when its part is hidden.
 const lessons = [
@@ -24,17 +37,17 @@ const lessons = [
     about: 'From nothing to a full loop',
     steps: () => [
       plays('dcn')
-        ? { at: () => $('play'), does: 'play', past: () => running, text: () => ['Tap Play', 'Hear what’s here already.'] }
+        ? { at: () => $('play'), does: 'play', past: () => running, text: () => ['Tap Play', guest ? 'Someone shared this beat with you.' : 'Hear what’s here already.'] }
         : {
             at: () => $('newBeat'),
             does: ['beat', 'groove'],
             text: () => ['Tap New beat', 'Drums, chords and a melody start playing.'],
           },
       {
-        at: () => $('hits'),
+        at: emptyStep,
         tab: 'drums',
         does: 'step',
-        text: () => ['Tap any square', 'It adds a drum. Tap it again to take it out.'],
+        text: () => ['Add a hit', 'Tap an empty square. Tap it again to take it out.'],
       },
       ...(state.bars > 16
         ? []
@@ -219,16 +232,18 @@ function did(name) {
   if (offer && name === 'change' && ++ignored >= 5) dropOffer()
   if (!lesson) offerSoon()
 }
-const lessonOnGrid = () => !!lesson && [$('hits'), $('roll')].includes(lessonSteps[stepAt]?.at())
+const lessonOnGrid = () => !!lesson && !!lessonSteps[stepAt]?.at().closest('#hits, #roll')
 const busyHands = () => pressing || !!gesture || !!slider || !!waveDrag || held.size > 0
 // The next step waits until the hands are off, so nothing changes under a tap.
 function stepDone() {
   clearTimeout(moving)
   moving = setTimeout(() => {
     if (busyHands()) return stepDone()
+    const byKeys = document.activeElement?.matches(':focus-visible')
     moving = 0
     stepAt++
     showStep()
+    if (byKeys) focusTarget()
   }, pace.settle)
   drawDots()
 }
@@ -240,9 +255,15 @@ function startLesson(id, focus) {
   lesson = lessons.find((l) => l.id === id)
   lessonSteps = lesson.steps()
   stepAt = 0
+  gap = null
   showStep()
-  if (!focus || !lesson) return
-  const { el } = spotFor(lessonSteps[stepAt])
+  if (focus) focusTarget()
+}
+// Someone on the keyboard is taken to the control instead of having to look for it.
+function focusTarget() {
+  const el = lesson && spotFor(lessonSteps[stepAt]).el
+  if (!el) return
+  if (el.matches('.step')) return focusStep(el.parentElement.dataset.row, +el.dataset.t)
   const stop = 'button:not(:disabled,[tabindex="-1"]),input,select,canvas'
   ;(el.matches(stop) ? el : el.querySelector(stop))?.focus({ preventScroll: true })
 }
@@ -379,6 +400,8 @@ function placeCard(fresh) {
   const s = lesson && lessonSteps[stepAt]
   if (!s) return
   const { el, tab: via } = spotFor(s)
+  // Its control can leave the screen in the moment after it was used.
+  if (!el) return void ($('spot').hidden = true)
   const [title, text] = via ? ['Open ' + partLabel(via), ''] : s.text(),
     coach = $('coach')
   if ($('coachTitle').textContent !== title || $('coachText').textContent !== text) {
