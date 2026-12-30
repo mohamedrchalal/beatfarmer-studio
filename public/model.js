@@ -47,6 +47,9 @@ const kits = {
   1: 'Studio',
   3: ['Sub', 'Room', 'Open', 'Ride'],
   4: ['Punch', 'Rim', 'Tick', 'Splash'],
+  5: 'Knock',
+  6: 'Dust',
+  7: 'Heavy',
 }
 const settings = {
   bars: [1, 32, 1],

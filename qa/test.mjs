@@ -414,7 +414,7 @@ try {
   await Promise.all([a, b].map((c) => c.click('#solo')))
   const measurements = [await a.js(checkAudio), await b.js(checkAudio)]
   for (const m of measurements) {
-    assert.equal(m.peaks.length, 36)
+    assert.equal(m.peaks.length, 48)
     assert(
       m.peaks.slice(0, -2).every((x) => x > 0.0005 && x < 1),
       JSON.stringify(m),
@@ -426,7 +426,7 @@ try {
     assert.deepEqual(m.indices, [0, 1, 2, 3])
   }
   log(
-    'sound checks on both clients, chord and melody 9 each, drums 16, master mute, kick mute',
+    'sound checks on both clients, chord and melody 9 each, drums 28, master mute, kick mute',
     measurements,
   )
   for (const c of [a, b]) {

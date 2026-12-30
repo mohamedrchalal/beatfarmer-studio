@@ -20,6 +20,7 @@ function assets() {
     'arrange.js',
     'ideas.js',
     'studio.js',
+    'kits.js',
     'synth.js',
     'wavetable.js',
     'wavetable.css',

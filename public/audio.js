@@ -159,11 +159,46 @@ function setupMix() {
   }
   studioKit = null
 }
-function studioHit(row, t) {
+// Knock, Dust and Heavy arrive from a worker shortly after the page opens.
+const ownBuffers = {}
+function loadKits() {
+  const used = drums.map((_, i) => state['hit' + i]),
+    order = [5, 6, 7].sort((a, b) => used.includes(b) - used.includes(a))
+  try {
+    const worker = new Worker('/kits.js')
+    worker.onmessage = ({ data }) => {
+      ownBuffers[data.id] = data.drums.map((channels) => {
+        const b = new AudioBuffer({ length: channels[0].length, numberOfChannels: 2, sampleRate: 48000 })
+        channels.forEach((ch, i) => b.copyToChannel(ch, i))
+        return b
+      })
+      if (Object.keys(ownBuffers).length === 3) worker.terminate()
+    }
+    worker.postMessage(order)
+  } catch (e) {
+    console.warn(e)
+  }
+}
+// Matched to the loudness of the Studio kit, drum by drum.
+const hitLevels = {
+  1: [1, 0.98, 0.44, 0.78],
+  5: [0.84, 0.72, 0.36, 0.47],
+  6: [0.74, 0.59, 0.25, 0.47],
+  7: [0.79, 0.56, 0.39, 0.44],
+}
+const ringing = []
+function sampleHit(row, t, kind) {
+  // The Studio kit stands in until a kit is ready.
+  if (!ownBuffers[kind]) kind = 1
   const src = ctx.createBufferSource(),
     g = ctx.createGain()
-  src.buffer = studioBuffers[row]
-  g.gain.value = [1, 0.98, 0.44, 0.78][row]
+  src.buffer = kind === 1 ? studioBuffers[row] : ownBuffers[kind][row]
+  g.gain.value = hitLevels[kind][row]
+  // A new kick or hat cuts off the last one, so long low kicks do not pile up.
+  if (kind > 1 && row % 2 === 0) {
+    ringing[row]?.gain.setTargetAtTime(0, t, 0.004)
+    ringing[row] = g
+  }
   src.connect(g).connect(buses[row])
   src.start(t)
   sources.add(src)
@@ -171,7 +206,7 @@ function studioHit(row, t) {
 }
 function hit(row, t) {
   const kind = state['hit' + row]
-  if (kind === 1) return studioHit(row, t)
+  if (hitLevels[kind]) return sampleHit(row, t, kind)
   function layer(freq, end, level, len, delay = 0) {
     const src = freq ? ctx.createOscillator() : ctx.createBufferSource(),
       env = ctx.createGain(),
@@ -581,6 +616,7 @@ function boot() {
     initSong()
     initLive()
     initLessons()
+    loadKits()
     loaded = true
     document.querySelectorAll('button,input,select').forEach((b) => (b.disabled = false))
     render()
