@@ -84,7 +84,8 @@ export async function browser(port, width, height, hash = '', { lessons = false 
   const requests = new Map(),
     errors = [],
     posts = []
-  let id = 0
+  let id = 0,
+    reloading = false
   ws.onmessage = (e) => {
     const { id, method, params, result, error } = JSON.parse(e.data)
     if (id && requests.has(id)) {
@@ -94,7 +95,8 @@ export async function browser(port, width, height, hash = '', { lessons = false 
     }
     if (method === 'Runtime.exceptionThrown')
       errors.push(params.exceptionDetails.exception?.description)
-    if (method === 'Network.loadingFailed') errors.push(params.errorText)
+    // A reload cuts off whatever the old page was still asking for.
+    if (method === 'Network.loadingFailed' && !(reloading && params.canceled)) errors.push(params.errorText)
     if (
       method === 'Network.responseReceived' &&
       params.response.status >= 400 &&
@@ -145,7 +147,11 @@ export async function browser(port, width, height, hash = '', { lessons = false 
   }
   const check = async (expr) => {
     for (let i = 0; i < 180; i++) {
-      if (await js(expr)) return
+      // The page can change while it is being asked. Then ask the new one.
+      const met = await js(expr).catch((e) => {
+        if (!/target navigated/.test(e.message)) throw e
+      })
+      if (met) return
       await wait(80)
     }
     throw Error(expr + ' failed ' + (await js('document.body.innerText.slice(0,160)')) + errors)
@@ -155,8 +161,10 @@ export async function browser(port, width, height, hash = '', { lessons = false 
   // The old page still answers for a moment after a reload, so wait for one without the mark.
   const reload = async () => {
     await js('window.stale=true')
+    reloading = true
     await send('Page.reload')
     await check('!window.stale&&' + connected)
+    reloading = false
   }
   const shot = async (name, full = true) => {
     await wait(130)
