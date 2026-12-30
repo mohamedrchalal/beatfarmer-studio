@@ -36,6 +36,9 @@ main {
   min-width: 68px;
   text-align: center;
 }
+#where::before {
+  content: 'Bar ';
+}
 .zoom button {
   min-width: 36px;
   min-height: calc(var(--control) - 6px);
@@ -701,6 +704,19 @@ body[data-muted~='d3'] [data-row='d3'] {
   .block i {
     width: 20px;
   }
+  /* A square this size shows where it is, also between the beats. */
+  :is(#lane, #roll) .step:not(.beat)::after {
+    display: block;
+  }
+  /* The gap between two rows belongs to the button above or below it. */
+  .padRow button {
+    position: relative;
+  }
+  .padRow button::after {
+    content: '';
+    position: absolute;
+    inset: -3px 0;
+  }
   .zoom {
     display: none;
   }
@@ -869,6 +885,9 @@ body[data-muted~='d3'] [data-row='d3'] {
   }
   #where {
     min-width: 52px;
+  }
+  #where::before {
+    content: '';
   }
   .edits button {
     padding: 0 6px;

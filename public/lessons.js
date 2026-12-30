@@ -9,6 +9,7 @@ let lesson = null,
   offer = null,
   begun = false,
   moving = 0,
+  doneFrom = null,
   offering = 0,
   ignored = 0,
   pressing = false,
@@ -21,7 +22,7 @@ function emptyStep() {
   const free = (b) => b.isConnected && b.getAttribute('aria-pressed') === 'false'
   if (gap && free(gap)) return gap
   const from = Math.ceil(view / quant()),
-    to = Math.floor((view + viewTicks() + 0.5) / quant())
+    to = Math.floor((view + viewTicks(1)) / quant())
   for (const row of ['d2', 'd1', 'd3', 'd0']) {
     gap = rowData.get(row)?.cells.slice(from, to).find(free)
     if (gap) return gap
@@ -236,10 +237,12 @@ const lessonOnGrid = () => !!lesson && !!lessonSteps[stepAt]?.at().closest('#hit
 const busyHands = () => pressing || !!gesture || !!slider || !!waveDrag || held.size > 0
 // The next step waits until the hands are off, so nothing changes under a tap.
 function stepDone() {
+  if (!moving) doneFrom = document.activeElement
   clearTimeout(moving)
   moving = setTimeout(() => {
     if (busyHands()) return stepDone()
-    const byKeys = document.activeElement?.matches(':focus-visible')
+    // The keyboard is taken along, unless it has already gone somewhere else.
+    const byKeys = document.activeElement === doneFrom && doneFrom.matches(':focus-visible')
     moving = 0
     stepAt++
     showStep()

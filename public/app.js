@@ -77,24 +77,27 @@ let busy = false,
   // The edit a message offers to undo, a result shown in the hint line, and edits another player beat.
   offered = null,
   hint = '',
-  rejected = null
+  rejected = null,
+  // What to say about a new jam once the server has it.
+  promised = ''
 // On the public site every visitor gets a jam of their own, and its link lets others in.
-// Somebody else's beat is a guest's to play. The first change asks whose beat it is for.
+// Somebody else's beat is a guest's to play, also while it is empty. The first change asks whose beat it is for.
 let guest = false,
   mine = false,
-  ours = !hosted,
   jam = hosted ? openJam() : ''
 function openJam() {
   const good = (id) => /^[a-z0-9]{16}$/.test(id || '')
   const linked = new URLSearchParams(location.search).get('jam'),
     { own, joined } = myJams()
   if (good(linked)) {
-    ours = linked === own || joined.includes(linked)
+    // A jam that started in this tab stays its own after a reload, before anything has been saved.
+    mine = history.state === 'mine'
+    guest = !mine && linked !== own && !joined.includes(linked)
     return linked
   }
-  mine = ours = true
+  mine = true
   const id = good(own) ? own : newId()
-  history.replaceState(null, '', '/?jam=' + id + location.hash)
+  history.replaceState('mine', '', '/?jam=' + id + location.hash)
   return id
 }
 function newId() {
@@ -116,24 +119,25 @@ function remember(id, mine) {
       localStorage.setItem('beatfarmer.joined', JSON.stringify([id, ...joined.filter((x) => x !== id)].slice(0, 50)))
   } catch {}
 }
-// Give a beat a jam and a link of its own. The one it came from stays as it was.
-function newJam(beat) {
+// Give a beat a jam and a link of its own. The one it came from stays as it was, and still gets the edits
+// that were waiting for it. A jam nobody has used is empty and at revision 0.
+function newJam(beat, text) {
   jam = newId()
   mine = true
   guest = false
   remember(jam, true)
-  history.pushState(null, '', '/?jam=' + jam + location.hash)
+  history.pushState('mine', '', '/?jam=' + jam + location.hash)
   histories[0] = []
   futures[0] = []
-  pending.length = 0
   rejected = null
-  rev = -1
+  promised = text
+  rev = 0
   stamps = {}
   shared = { ...beat }
   const patch = arrange.diff(initial, beat),
     id = crypto.randomUUID()
   if (Object.keys(patch).length)
-    pending.push({ patch, expect: Object.fromEntries(Object.keys(patch).map((k) => [k, ''])), id, appVersion })
+    pending.push({ patch, expect: Object.fromEntries(Object.keys(patch).map((k) => [k, ''])), id, appVersion, jam })
   for (const k in patch) stamps[k] = id
   if (!solo) state = shared
   render()
@@ -155,14 +159,13 @@ function answer(copy) {
   if (performance.now() - asked < 350) return
   const run = afterAsk
   $('ask').close()
-  if (copy) newJam(shared)
+  if (copy) newJam(shared, 'This copy is yours · It has its own link')
   else {
     guest = false
     remember(jam, false)
     status()
   }
   run?.()
-  if (copy) notice('This copy is yours · It has its own link')
 }
 let active = 0
 // Ask often while the jam is moving and less once it is quiet.
@@ -222,11 +225,14 @@ function showRejected() {
 }
 function rejectedText() {
   const keys = Object.keys(rejected),
-    k = keys[0],
+    k = keys.find(isEvent) || keys[0],
     control = !isEvent(k) && $(k)
   if (isEvent(k)) {
-    const bar = 1 + Math.floor(timeOf(k) / BAR)
-    return 'Someone else changed bar ' + bar + ' first'
+    // Tempo and length tell two whole beats apart.
+    const about = (s) =>
+      [s.bpm + ' BPM', s.bars + (s.bars === 1 ? ' bar' : ' bars')].filter((_, i) => ['bpm', 'bars'][i] in rejected).join(' and ')
+    if (about(rejected)) return 'Beat changed to ' + about(state) + ' · You had ' + about(rejected)
+    return 'Someone else changed bar ' + (1 + Math.floor(timeOf(k) / BAR)) + ' first'
   }
   if (keys.length > 1 || !control) return 'Someone else changed the sound first'
   const words = (v) => (control.options ? [...control.options].find((o) => +o.value === v)?.text : v)
@@ -276,6 +282,7 @@ function edit(data, how) {
     return false
   }
   if (mine && !solo) remember(jam, true)
+  if (hint) quiet()
   if (how !== 'undo') {
     const h = stack(),
       last = h.at(-1)
@@ -294,7 +301,7 @@ function edit(data, how) {
   if (solo) local = next
   else {
     shared = next
-    pending.push({ patch, expect, id, appVersion })
+    pending.push({ patch, expect, id, appVersion, jam })
     if (!busy) {
       clearTimeout(timer)
       timer = setTimeout(sync, 12)
@@ -306,13 +313,15 @@ function edit(data, how) {
   if (how !== 'undo' && how !== 'redo') did('change')
   return id
 }
+// An edit can be undone until another player changes the same thing.
+const untouched = (item) => Object.keys(item.patch).every((k) => item.after[k] === stamp(k))
 function undo() {
   cancelWaveDrag()
   cancelGesture()
   const h = stack(),
     item = h.pop()
   if (!item) return
-  if (Object.keys(item.patch).every((k) => item.after[k] === stamp(k))) {
+  if (untouched(item)) {
     const id = edit(item.before, 'undo')
     if (id) {
       for (const prior of h)
@@ -347,9 +356,9 @@ async function sync() {
   clearTimeout(timer)
   busy = true
   const op = pending[0],
-    from = jam
+    to = op ? op.jam : jam
   try {
-    const r = await fetch(hosted ? '/session?jam=' + jam + '&rev=' + rev : '/session', {
+    const r = await fetch(hosted ? '/session?jam=' + to + '&rev=' + rev : '/session', {
       signal: AbortSignal.timeout(3500),
       cache: 'no-store',
       ...(op
@@ -362,11 +371,6 @@ async function sync() {
     })
     if (!r.ok && r.status !== 409) throw Error()
     const data = await r.json()
-    // The beat moved to a jam of its own while this was on its way.
-    if (from !== jam) {
-      busy = false
-      return sync()
-    }
     if (data.version !== appVersion) {
       ready = false
       stop()
@@ -376,8 +380,12 @@ async function sync() {
     if (op) pending.shift()
     online = true
     failed = false
+    // The answer is about the jam this player has moved on from.
+    if (to !== jam) {
+      busy = false
+      return sync()
+    }
     if (op || data.rev !== rev || !ready) {
-      const first = rev < 0 && !op
       active = performance.now()
       let next = data.state
       stamps = data.stamps
@@ -387,7 +395,6 @@ async function sync() {
         for (const k in p.patch) stamps[k] = p.id
       }
       shared = next
-      if (first && !ours) guest = Object.keys(next).some((k) => isEvent(k) && next[k])
       if (!r.ok) turnDown(op)
       if (!solo) {
         if (gesture && gesture.conflict(next)) cancelGesture()
@@ -396,6 +403,10 @@ async function sync() {
         state = next
         render()
       }
+    }
+    if (promised && !solo && !pending.length) {
+      if (r.ok) notice(promised)
+      promised = ''
     }
   } catch (e) {
     online = false
@@ -408,6 +419,7 @@ async function sync() {
 }
 // An edit that lost leaves the history, and is kept until its player has chosen. The same change is no loss.
 function turnDown({ patch, id }) {
+  if (hint) quiet()
   const lost = Object.entries(patch).filter(([k, v]) => (shared[k] ?? 0) !== v)
   if (lost.length) rejected = { ...rejected, ...Object.fromEntries(lost) }
   for (const list of [histories, futures])
@@ -444,9 +456,8 @@ async function share() {
     localStamps = {}
     histories[1] = []
     futures[1] = []
-    newJam(draft)
-    mode(false)
-    return notice('Saved · This jam has its own link')
+    newJam(draft, 'Saved · This jam has its own link')
+    return mode(false)
   }
   if (mine) remember(jam, true)
   try {
@@ -518,8 +529,8 @@ function render() {
   renderSong()
   renderIdeas()
   renderWavetable()
-  // An offer to undo is only good while that edit is the last one.
-  if (offered && stack().at(-1) !== offered) quiet()
+  // An offer to undo is only good while that edit is the last one and nobody has changed it.
+  if (offered && (stack().at(-1) !== offered || !untouched(offered))) quiet()
   showRejected()
   for (const id of ['share', 'shareMore']) {
     setLabel(id, solo && hosted ? 'Save as new jam' : 'Copy link')
@@ -618,7 +629,10 @@ function initControls() {
   $('askCopy').onclick = () => answer(true)
   $('askJoin').onclick = () => answer(false)
   $('askNo').onclick = () => $('ask').close()
-  $('ask').onclose = () => (afterAsk = null)
+  // The dialog reports closing a moment later. By then it can be open again for the next request.
+  $('ask').onclose = () => {
+    if (!$('ask').open) afterAsk = null
+  }
   // Back leads from a copy to the beat it came from.
   if (hosted) addEventListener('popstate', () => new URLSearchParams(location.search).get('jam') !== jam && location.reload())
   const undoButton = $('undo')

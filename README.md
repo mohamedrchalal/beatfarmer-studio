@@ -66,7 +66,7 @@ This [builds](host/build.mjs) `dist/server/index.js` and runs it here, with SQLi
 - [Bar tools](public/arrange.js) and [ideas](public/ideas.js) are plain functions that return one change to the pattern. The [song strip](public/song.js) picks the bars they work on. [Live play](public/live.js) records to the nearest step.
 - [Lessons](public/lessons.js) point at the real controls and move on when you use them. Progress stays in the browser's local storage. A suggestion waits for 12 changes, two minutes and a pause in the work.
 - [The editor](public/editor.js) previews a drag and commits one change on release. [The client](public/app.js) keeps separate undo histories for Solo and Shared jam. It skips an undo if a peer has since edited the same fields. If a peer's change to the same thing arrives first, you can keep theirs or use yours.
-- [The local server](server.mjs) checks a version stamp for each field in a shared edit. Independent edits can merge. A stale field or overlapping note in the same lane rejects the whole edit. The client retries queued edits while the tab stays open.
+- [The local server](server.mjs) checks a version stamp for each field in a shared edit. Independent edits can merge. A stale field or overlapping note in the same lane rejects the whole edit. The client retries queued edits while the tab stays open, also after you have moved on to a new jam.
 
 ## Test it
 

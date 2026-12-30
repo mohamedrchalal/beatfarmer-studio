@@ -567,6 +567,10 @@ kbd {
 #only {
   display: none;
 }
+/* Wide enough for its longer name, so that a change of name never moves the grid. */
+#newBeat {
+  min-width: 182px;
+}
 /* One filled button at a time: New beat while there is nothing to play, then Play. */
 #song.empty #newBeat {
   color: var(--on-primary);

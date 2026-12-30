@@ -63,6 +63,7 @@ function sweepTo(a, b) {
 function openTab(name) {
   if (name === tab) return
   tab = name
+  if (hint) quiet()
   showTab()
   // A part that was hidden has lost its scroll position.
   syncView(view)
@@ -203,7 +204,8 @@ function renderSong() {
   const fresh = empty || (!!rolled && stack().at(-1) === rolled)
   $('song').classList.toggle('empty', empty)
   $('song').classList.toggle('fresh', fresh)
-  setLabel('newBeat', fresh || !ready ? 'New beat' : 'Replace whole beat')
+  // With bars picked, the name has to say that they are not all it changes.
+  setLabel('newBeat', !ready || empty || (fresh && !pick) ? 'New beat' : 'Replace whole beat')
   describe()
   markView()
 }
@@ -234,15 +236,25 @@ function available(id, reason) {
   else $(id).removeAttribute('aria-description')
 }
 function markSong(t) {
-  const needle = $('strip').querySelector('.needle')
+  const strip = $('strip'),
+    needle = strip.querySelector('.needle')
   if (!needle || stripBars !== state.bars) return
+  const was = needle.hidden ? null : needle.offsetLeft
   needle.hidden = t < 0 || t >= total()
   if (needle.hidden) return
-  const bar = $('strip').children[Math.floor(t / BAR)]
-  needle.style.left = bar.offsetLeft + (bar.offsetWidth * (t % BAR)) / BAR + 'px'
+  const bar = strip.children[Math.floor(t / BAR)],
+    now = bar.offsetLeft + (bar.offsetWidth * (t % BAR)) / BAR
+  needle.style.left = now + 'px'
+  // A long song turns with the playhead, also while the grid is held still. Once scrolled away from it, it stays put.
+  const seen = (x) => x >= strip.scrollLeft && x <= strip.scrollLeft + strip.clientWidth
+  if (follow && !sweep && (was === null || seen(was)) && !seen(now) && !strip.querySelector(':focus-visible')) strip.scrollLeft = bar.offsetLeft - 2
 }
 function markView() {
-  $('where').textContent = 'Bar ' + (1 + Math.floor((view + 0.5) / BAR)) + '.' + (1 + Math.floor(((view + 0.5) % BAR) / 8))
+  // Counted like the ruler. Where not even one beat fits, a third number tells the steps apart.
+  const steps = viewTicks(1) < 8,
+    from = Math.min(view, lastView()),
+    t = steps ? Math.ceil(from / quant() - 0.05) * quant() : from + 0.5
+  $('where').textContent = [1 + Math.floor(t / BAR), 1 + Math.floor((t % BAR) / 8), ...(steps ? [1 + (t % 8) / quant()] : [])].join('.')
   available('earlier', view < 0.5 && 'This is the start')
   available('later', view + viewTicks() > total() - 0.5 && 'This is the end')
   const el = $('strip').querySelector('.inView')
@@ -408,7 +420,7 @@ function initSong() {
   strip.addEventListener('keydown', (e) => {
     const cell = cellAt(e.target)
     if (!cell || e.ctrlKey || e.metaKey || e.altKey) return
-    const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0,
+    const dx = { ArrowLeft: -1, ArrowRight: 1, Home: -32, End: 32 }[e.key] || 0,
       dy = { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault()

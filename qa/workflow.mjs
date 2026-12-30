@@ -79,6 +79,10 @@ try {
   await a.key('ArrowRight', 8)
   await is(a, picked, [1, 3, 'd'])
   await a.key('Escape')
+  await a.key('End')
+  await is(a, 'cellAt(document.activeElement)', { bar: 3, part: 'd' })
+  await a.key('Home')
+  await is(a, 'cellAt(document.activeElement)', { bar: 0, part: 'd' })
   done('pick bars by click, drag, keyboard and buttons')
 
   // Duplicate leaves the copy picked, so Vary changes the copy and never the original.
@@ -152,6 +156,10 @@ try {
   await a.js('stop()')
   assert.match(await a.js("$('notice').textContent"), /beat at \d+ BPM$/)
   await is(a, "$('newBeat').textContent", 'New beat')
+  // It replaces everything, so it says so while only some bars are picked.
+  await a.js('setPick({from:0,to:1,parts:everyPart})')
+  await is(a, "$('newBeat').textContent", 'Replace whole beat')
+  await a.js('setPick(null)')
   await a.click('#down')
   await is(a, "$('newBeat').textContent", 'Replace whole beat')
   await a.js('undo();undo();undo()')
@@ -310,6 +318,14 @@ try {
     await a.js("openTab('" + t + "')")
     assert.deepEqual([await spot(), await a.js('scrollY')], [y, scrolled], t + ' moved the grid')
   }
+  // Nor when New beat changes its name, or while the page is still loading.
+  for (const width of [1360, 1100, 800, 768]) {
+    await a.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: true })
+    const heights = await a.js("['New beat','Replace whole beat'].map(s=>{setLabel('newBeat',s);return $('hits').getBoundingClientRect().y+scrollY})")
+    assert.equal(heights[0], heights[1], 'The name moved the grid at ' + width)
+  }
+  await a.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+  await a.js('render()')
   done('steady layout')
 
   // Phone: tap a bar, narrow it to one part, and reach every part without sideways scrolling.
@@ -342,19 +358,79 @@ try {
     assert(w >= 44 && h >= 44, t + ' step is ' + w + ' by ' + h)
   }
   await tap(b, '#later')
-  await is(b, "[view>0&&view<=8,$('where').textContent]", [true, await b.js("'Bar 1.'+(1+Math.floor((view+.5)/8))")])
+  await is(b, "[view,$('where').textContent]", [5, '1.1.6'])
   await tap(b, '#earlier')
   await is(b, 'view', 0)
-  await b.js('edit({grid:16})')
+  // Every step is whole on one of the pages, in both directions.
+  const inFull = `(()=>{const s=shownScroller().getBoundingClientRect();return [...rowData.get(noteRows.length&&tab==='melody'?'n'+noteRows[0]:'d0').cells]
+    .filter(c=>{const r=c.getBoundingClientRect();return r.left>=s.left-1&&r.right<=s.right+1}).map(c=>+c.dataset.t)})()`
+  for (const width of [375, 320]) {
+    await b.send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: true })
+    await wait(100)
+    for (const id of ['later', 'earlier']) {
+      const seen = new Set(),
+        names = new Set()
+      for (let pages = 1; ; pages++) {
+        for (const t of await b.js(inFull)) seen.add(t)
+        names.add(await b.js("$('where').textContent"))
+        assert.equal(names.size, pages, 'Two pages have one name')
+        assert(await b.js("document.documentElement.scrollWidth<=innerWidth&&$('where').getClientRects().length===1&&$('follow').getBoundingClientRect().top<$('earlier').getBoundingClientRect().bottom"), 'The page controls do not fit ' + width)
+        if (await b.js(`$('${id}').getAttribute('aria-disabled')==='true'`)) break
+        await b.js(`$('${id}').click()`)
+      }
+      assert.equal(seen.size, 128, id + ' skips steps at ' + width)
+    }
+  }
+  await b.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true })
+  // Every empty square has its mark, and the name of a drum can be muted along its whole height.
+  await is(b, "[...rowData.get('n'+noteRows[0]).cells].slice(0,8).map(c=>getComputedStyle(c,'::after').display).join()", Array(8).fill('block').join())
+  await b.js("openTab('drums')")
+  await is(b, `(()=>{const m=document.querySelectorAll('.padRow .mute')[1],r=m.getBoundingClientRect(),x=r.x+r.width/2;let n=0
+    for(let y=r.y-10;y<r.bottom+10;y++)if(document.elementFromPoint(x,y)?.closest('button')===m)n++
+    return n>=44})()`)
+  // A swipe to the left is no note, and one to the right draws its length.
+  await b.js("openTab('melody');edit({grid:16,...arrange.clear(state,{from:0,to:4,parts:['n']})})")
+  const row = await b.js("'n'+noteRows[2]")
+  for (const [way, notes] of [[-1, 0], [1, 1]]) {
+    const xy = await b.pos(`[data-row="${row}"] [data-t="4"]`)
+    await b.touch('touchStart', xy)
+    for (let i = 1; i < 6; i++) await b.touch('touchMove', { x: xy.x + way * i * 16, y: xy.y })
+    await b.touch('touchEnd', xy)
+    await wait(110)
+    await is(b, "eventsIn({from:0,to:4,parts:['n']}).length", notes)
+  }
+  await b.js('undo()')
   await tap(b, '#tab-drums')
   await tap(b, '#duplicate')
   await is(b, "[$('toast').hidden,$('guide').textContent]", [true, 'Doubled to 8 bars'])
+  // The result makes way for the next thing that is done.
+  await b.js("openTab('chords')")
+  await is(b, "$('guide').textContent", 'Tap to place, drag the edge to resize')
+  await b.js("openTab('drums')")
+  await tap(b, '#undo')
+  await wait(520)
+  await tap(b, '#duplicate')
+  await is(b, "$('guide').textContent", 'Doubled to 8 bars')
+  await b.js('tempo(state.bpm-1)')
+  await is(b, "$('guide').textContent", 'Tap a step, or drag across several')
+  await b.js('undo()')
   await is(b, "$('shareMore').offsetWidth", 0)
   await tap(b, '#moreTools')
   await is(b, "$('shareMore').offsetWidth>44&&$('newBeat').textContent", 'Replace whole beat')
   await tap(b, '#moreTools')
   await tap(b, '#undo')
-  assert.notEqual(await b.js("$('guide').textContent"), 'Doubled to 8 bars')
+  await is(b, 'state.bars', 4)
+  // While a held step keeps the grid still, the strip still shows where the playhead is. A strip scrolled away stays put.
+  await b.js("edit({bars:16,bpm:240});setFollow(true);focusStep('d0',0)")
+  await b.key('ArrowRight')
+  await b.js('play()')
+  const inStrip = "(x=>x>=$('strip').scrollLeft&&x<=$('strip').scrollLeft+$('strip').clientWidth)($('strip').querySelector('.needle').offsetLeft)"
+  await b.check('lastTick>=9*BAR')
+  await is(b, '[view,' + inStrip + ']', [0, true])
+  await b.js("$('strip').scrollLeft=0")
+  await b.check('lastTick>=11*BAR')
+  await is(b, "$('strip').scrollLeft", 0)
+  await b.js('play();document.activeElement.blur();undo()')
   // Tap a pad on the phone while recording.
   await tap(b, '#tab-drums')
   await b.js("edit(arrange.clear(state,target()))")

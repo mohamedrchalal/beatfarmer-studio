@@ -216,11 +216,13 @@ function makeView(id) {
 }
 const unit = (s) => s.firstElementChild.getBoundingClientRect().width / total()
 const shownScroller = () => scrollers.find(({ scroll }) => scroll.clientWidth)?.scroll
-// How many ticks fit in the visible part of the timeline.
-const viewTicks = () => {
+// How many ticks fit in the visible part of the timeline. A spare pixel makes up for rounding when counting whole steps.
+const viewTicks = (spare = 0) => {
   const s = shownScroller()
-  return s ? s.clientWidth / unit(s) : total()
+  return s ? (s.clientWidth + spare) / unit(s) : total()
 }
+// The furthest the timeline scrolls.
+const lastView = () => Math.max(0, total() - viewTicks())
 function syncView(tick, except) {
   view = clamp(tick, 0, total() - 1)
   for (const { scroll: s } of scrollers) {
@@ -232,14 +234,17 @@ function syncView(tick, except) {
 }
 // A page is as many whole beats as fit, or whole steps where not even one beat does.
 function pageTicks() {
-  const width = viewTicks() + 0.5,
+  const width = viewTicks(1),
     size = width >= 8 ? 8 : quant()
   return Math.max(size, Math.floor(width / size) * size)
 }
 function turnPage(by) {
   if (running) setFollow(false)
-  const page = pageTicks()
-  syncView(clamp((Math.round(view / page) + by) * page, 0, Math.max(0, total() - viewTicks())))
+  // The last page can start between two others, so go to the next start on either side.
+  const page = pageTicks(),
+    at = Math.min(view, lastView()) / page,
+    next = by > 0 ? Math.floor(at + 0.01) + 1 : Math.ceil(at - 0.01) - 1
+  syncView(clamp(next * page, 0, lastView()))
 }
 function followPlayhead(t) {
   // A lesson that asks for a tap on the grid needs the grid to stay put. So does a step held by the keyboard.
@@ -641,6 +646,8 @@ function targetFor(g) {
       len = replace.len
     } else len = Math.min(newLength.c, room(row, t))
   } else if (!old && !g.moved) len = Math.min(newLength[row[0]], room(row, t))
+  // A swipe to the left is no note. Lengths are drawn to the right.
+  else if (!old && shift < 0) return null
   else if (!old || g.resize) {
     if (old && old.start + old.len > total()) return null
     len = clamp(len + shift, Math.min(len, q), total() - t)
@@ -665,7 +672,7 @@ function updateGesture(g) {
     return
   }
   const { ghost, snap } = g
-  ghost.hidden = !g.moved
+  ghost.hidden = !g.moved || (!target && !g.old && !g.button)
   let dx = g.x - g.ox,
     dy = g.y - g.oy
   if (!g.button && (g.resize || !g.old)) {

@@ -179,6 +179,13 @@
     white-space: nowrap;
   }
 }
+/* Save as new jam is a long name for a narrow header. */
+@media (min-width: 761px) and (max-width: 820px) {
+  header .outline svg,
+  header .outline::before {
+    display: none;
+  }
+}
 @media (max-width: 760px) {
   #coach.docked {
     bottom: 76px;

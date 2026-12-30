@@ -306,6 +306,14 @@ try {
   await c.title('Tap Loop these')
   // The keyboard is taken along to the next control.
   await c.check("document.activeElement.id==='loopThese'")
+  // It is left alone when it has gone somewhere else in the meantime.
+  await c.js('stepAt=0;setPick(null);showStep();focusTarget()')
+  await c.title('Tap a bar number')
+  await enter()
+  await c.js("$('bpm').focus()")
+  await c.title('Tap Loop these')
+  await wait(100)
+  await c.is('document.activeElement.id', 'bpm')
   await c.js("$('coachSkip').focus()")
   await enter()
   await c.is('document.activeElement.id', 'learn')
