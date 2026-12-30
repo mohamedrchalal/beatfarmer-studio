@@ -78,8 +78,8 @@ try {
     await a.is(saved + '.done', ['first'])
     await a.tap('#coachGo')
     await a.is("$('coach').hidden")
-    await a.send('Page.reload')
-    await a.check('typeof begun!=="undefined"&&begun')
+    await a.reload()
+    await a.check('begun')
     await wait(300)
     await a.is("$('coach').hidden")
     assert.deepEqual(a.errors, [])
@@ -96,8 +96,8 @@ try {
   await b.is("[$('coach').hidden,$('notice').textContent]", [true, 'Find it again under Lessons'])
   await b.is('JSON.stringify(state)', before)
   await b.is(saved + '.passed', ['first'])
-  await b.send('Page.reload')
-  await b.check('typeof begun!=="undefined"&&begun')
+  await b.reload()
+  await b.check('begun')
   await b.is("$('coach').hidden")
   done('skip, and a loop that is already there')
 
@@ -322,7 +322,7 @@ try {
   await d.send('Page.addScriptToEvaluateOnNewDocument', {
     source: "Object.defineProperty(window,'localStorage',{get(){throw Error('blocked')}})",
   })
-  await d.send('Page.reload')
+  await d.reload()
   await d.title('Tap New beat')
   await d.click('#coachSkip')
   await d.is("$('coach').hidden")

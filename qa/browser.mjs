@@ -150,7 +150,14 @@ export async function browser(port, width, height, hash = '', { lessons = false 
     }
     throw Error(expr + ' failed ' + (await js('document.body.innerText.slice(0,160)')) + errors)
   }
-  await check("document.querySelector('#status')?.textContent==='Connected'")
+  const connected = "document.querySelector('#status')?.textContent==='Connected'"
+  await check(connected)
+  // The old page still answers for a moment after a reload, so wait for one without the mark.
+  const reload = async () => {
+    await js('window.stale=true')
+    await send('Page.reload')
+    await check('!window.stale&&' + connected)
+  }
   const shot = async (name, full = true) => {
     await wait(130)
     writeFileSync(
@@ -209,5 +216,5 @@ export async function browser(port, width, height, hash = '', { lessons = false 
         windowsVirtualKeyCode: key === 'Enter' ? 13 : key === ' ' ? 32 : undefined,
       })
   }
-  return { js, send, check, shot, click, touch, mouse, key, pos, errors, posts, url }
+  return { js, send, check, reload, shot, click, touch, mouse, key, pos, errors, posts, url }
 }
